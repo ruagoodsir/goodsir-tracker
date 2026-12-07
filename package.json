@@ -1,0 +1,15 @@
+{
+  "name": "goodsir-tracker",
+  "version": "1.0.0",
+  "description": "GoodSir Tracker (好先生账房) — Humorous gentleman's purchase ledger backed by Google Sheets or local JSON.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build:pages": "node scripts/build-pages.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT"
+}

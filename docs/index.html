@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#153b2e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="GoodSir" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>GoodSir Tracker · 好先生</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/jpeg" href="./assets/goodsir-portrait.jpg" />
+  <link rel="apple-touch-icon" href="./assets/goodsir-portrait.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Noto+Serif+SC:wght@500;700;900&family=Playfair+Display:ital,wght@0,600;0,800;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css?v=6" />
+</head>
+<body>
+  <!-- Toast Notifications -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- ==================== LOGIN VIEW ==================== -->
+  <main id="login-view" class="login-view">
+    <div class="login-backdrop-pattern" aria-hidden="true"></div>
+    <section class="login-card" aria-label="管理员登录">
+      <div class="login-art-pane">
+        <div class="editorial-tag">
+          <span>GOODSIR TRACKER</span>
+          <span>EST. 2026</span>
+        </div>
+
+        <div class="login-portrait-frame">
+          <img
+            id="login-mascot-img"
+            src="./assets/goodsir-portrait.jpg"
+            alt="好先生画像"
+            class="login-illustration"
+          />
+          <div class="monogram-seal" title="GoodSir">
+            <span>GS</span>
+          </div>
+        </div>
+
+        <h1 class="login-brand-title">GoodSir Tracker</h1>
+        <p class="login-brand-sub">好先生 · 客户购买记录系统</p>
+
+        <blockquote class="login-quote">
+          简单记录，清晰管理，每一笔都井井有条。
+        </blockquote>
+
+        <div class="mustache-divider" aria-hidden="true">
+          <svg viewBox="0 0 120 24" width="84" height="17" fill="currentColor">
+            <path d="M60 12.5C55 5 44 2 34 5.5C26 8.3 20 15 11 14C6 13.4 3 10 2 8C1 13.5 6 20 16 20C27 20 35 14 44 13.5C51 13 56 15.5 60 18.5C64 15.5 69 13 76 13.5C85 14 93 20 104 20C114 20 119 13.5 118 8C117 10 114 13.4 109 14C100 15 94 8.3 86 5.5C76 2 65 5 60 12.5Z"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="login-form-pane">
+        <div class="login-header">
+          <span class="pill-badge pill-green">管理员登录</span>
+          <h2>欢迎回来</h2>
+          <p>请输入管理员账号和密码以进入系统。</p>
+        </div>
+
+        <form id="login-form" class="goodsir-form" novalidate>
+          <div class="field-group">
+            <label for="login-username">管理员账号</label>
+            <input
+              id="login-username"
+              name="username"
+              type="text"
+              autocomplete="username"
+              autocapitalize="none"
+              placeholder="请输入账号"
+              required
+            />
+          </div>
+
+          <div class="field-group">
+            <label for="login-password">管理员密码</label>
+            <div class="password-wrap">
+              <input
+                id="login-password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                placeholder="请输入密码"
+                required
+              />
+              <button
+                type="button"
+                id="toggle-password-btn"
+                class="icon-ghost-btn"
+                aria-label="显示或隐藏密码"
+                title="显示/隐藏密码"
+              >
+                👁
+              </button>
+            </div>
+          </div>
+
+          <div id="login-error" class="form-alert hidden" role="alert"></div>
+
+          <button type="submit" id="login-submit-btn" class="btn btn-primary btn-full">
+            <span>登录</span>
+          </button>
+        </form>
+
+        <div class="login-footnote">
+          <span class="footnote-icon">🎩</span>
+          <span>数据与管理员权限保存在你的私人 Google Sheet，手机可添加到主屏幕作为 App 使用。</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="app-view" class="app-view hidden">
+    <header class="top-nav">
+      <div class="top-nav-inner">
+        <div class="brand-cluster">
+          <button
+            type="button"
+            id="goodsir-avatar-btn"
+            class="goodsir-avatar-btn"
+            title="点击切换好先生提示"
+          >
+            <img
+              id="nav-mascot-img"
+              src="./assets/goodsir-portrait.jpg"
+              alt="好先生头像"
+            />
+          </button>
+          <div class="brand-text">
+            <div class="brand-title-row">
+              <span class="brand-name">GoodSir Tracker</span>
+              <span class="brand-cn">好先生</span>
+            </div>
+            <button type="button" id="quip-bubble" class="quip-bubble" title="点击换一句">
+              账目清楚，心里不慌。
+            </button>
+          </div>
+        </div>
+
+        <!-- Desktop Top Menu -->
+        <nav class="primary-menu desktop-only-menu" aria-label="主菜单">
+          <button
+            type="button"
+            class="menu-btn active"
+            data-tab="register"
+            id="menu-register"
+          >
+            <span class="menu-icon">✒️</span>
+            <span class="menu-label">登记新用户</span>
+          </button>
+          <button
+            type="button"
+            class="menu-btn"
+            data-tab="records"
+            id="menu-records"
+          >
+            <span class="menu-icon">📒</span>
+            <span class="menu-label">查看所有用户</span>
+            <span id="records-count-badge" class="menu-count">0</span>
+          </button>
+        </nav>
+
+        <div class="nav-actions">
+          <button
+            type="button"
+            id="storage-status-btn"
+            class="status-chip status-local"
+            title="查看数据库连接状态"
+          >
+            <span class="status-dot"></span>
+            <span id="storage-status-text">本地模式</span>
+          </button>
+
+          <button
+            type="button"
+            id="admins-manage-btn"
+            class="admin-pill admin-pill-btn"
+            title="查看或添加管理员账号"
+          >
+            <span>🎩</span>
+            <span id="current-admin-name" class="admin-name-text">goodsir1</span>
+          </button>
+
+          <button type="button" id="logout-btn" class="btn btn-outline btn-sm logout-btn">
+            退出
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- ==================== MENU 1: 登记新用户 ==================== -->
+      <section id="panel-register" class="tab-panel active" aria-labelledby="menu-register">
+        <div class="section-banner">
+          <div>
+            <span class="eyebrow">NEW RECORD</span>
+            <h2>登记新用户</h2>
+            <p class="section-desc">填写用户购买信息，标有「必填」的字段为必填项。</p>
+          </div>
+        </div>
+
+        <div class="register-layout">
+          <form id="register-form" class="ledger-card goodsir-form" novalidate>
+            <div class="form-section-title">
+              <span>基本信息</span>
+              <span class="section-rule"></span>
+            </div>
+
+            <div class="form-grid">
+              <div class="field-group field-span-2">
+                <label for="reg-name">
+                  Name/称号 <span class="req-badge">必填</span>
+                </label>
+                <input
+                  id="reg-name"
+                  name="name"
+                  type="text"
+                  placeholder="请输入姓名或称号"
+                  maxlength="120"
+                  required
+                />
+                <span class="field-error" data-error-for="name"></span>
+              </div>
+
+              <div class="field-group">
+                <label for="reg-wechat">
+                  微信号 <span class="opt-badge">选填</span>
+                </label>
+                <input
+                  id="reg-wechat"
+                  name="wechat"
+                  type="text"
+                  autocapitalize="none"
+                  placeholder="选填"
+                  maxlength="100"
+                />
+                <span class="field-error" data-error-for="wechat"></span>
+              </div>
+
+              <div class="field-group">
+                <label for="reg-phone">
+                  电话 <span class="opt-badge">选填</span>
+                </label>
+                <input
+                  id="reg-phone"
+                  name="phone"
+                  type="tel"
+                  inputmode="tel"
+                  placeholder="选填"
+                  maxlength="50"
+                />
+                <span class="field-error" data-error-for="phone"></span>
+              </div>
+            </div>
+
+            <div class="form-section-title">
+              <span>购买方案与价格</span>
+              <span class="section-rule"></span>
+            </div>
+
+            <div class="field-group">
+              <label>购买方案 <span class="req-badge">必填</span></label>
+              <div class="plan-selector" role="radiogroup" aria-label="购买方案">
+                <label class="plan-card">
+                  <input type="radio" name="plan" value="Pro" checked />
+                  <span class="plan-card-body">
+                    <span class="plan-name">Pro</span>
+                  </span>
+                </label>
+                <label class="plan-card">
+                  <input type="radio" name="plan" value="Max" />
+                  <span class="plan-card-body">
+                    <span class="plan-name">Max</span>
+                  </span>
+                </label>
+                <label class="plan-card">
+                  <input type="radio" name="plan" value="Ultra" />
+                  <span class="plan-card-body">
+                    <span class="plan-name">Ultra</span>
+                  </span>
+                </label>
+                <label class="plan-card">
+                  <input type="radio" name="plan" value="TBD" />
+                  <span class="plan-card-body">
+                    <span class="plan-name">TBD</span>
+                    <span class="plan-humor">待定</span>
+                  </span>
+                </label>
+              </div>
+              <span class="field-error" data-error-for="plan"></span>
+            </div>
+
+            <div class="form-grid">
+              <div class="field-group">
+                <div class="label-with-action">
+                  <label for="reg-price">
+                    方案价格 <span class="req-badge">必填</span>
+                  </label>
+                  <button type="button" class="mini-helper-btn" data-set-target="reg-price" data-set-value="0">
+                    不确定填 0
+                  </button>
+                </div>
+                <input
+                  id="reg-price"
+                  name="price"
+                  type="number"
+                  min="0"
+                  step="any"
+                  inputmode="decimal"
+                  placeholder="输入数字，不确定先填 0"
+                  required
+                />
+                <span class="field-error" data-error-for="price"></span>
+              </div>
+
+              <div class="field-group">
+                <label for="reg-currency">
+                  币种 <span class="req-badge">必填</span>
+                </label>
+                <div class="currency-input-wrap">
+                  <input
+                    id="reg-currency"
+                    name="currency"
+                    type="text"
+                    list="currency-options"
+                    value="CNY"
+                    autocapitalize="characters"
+                    placeholder="例如 CNY / USD / SGD"
+                    maxlength="12"
+                    required
+                  />
+                  <div class="quick-currency-pills">
+                    <button type="button" class="mini-pill" data-currency-for="reg-currency" data-val="CNY">CNY</button>
+                    <button type="button" class="mini-pill" data-currency-for="reg-currency" data-val="USD">USD</button>
+                    <button type="button" class="mini-pill" data-currency-for="reg-currency" data-val="SGD">SGD</button>
+                    <button type="button" class="mini-pill" data-currency-for="reg-currency" data-val="HKD">HKD</button>
+                  </div>
+                </div>
+                <span class="field-error" data-error-for="currency"></span>
+              </div>
+            </div>
+
+            <div class="form-section-title">
+              <span>状态与时间</span>
+              <span class="section-rule"></span>
+            </div>
+
+            <div class="form-grid">
+              <div class="field-group">
+                <label>是否支付 <span class="req-badge">必填</span></label>
+                <div class="toggle-pair" role="radiogroup" aria-label="是否支付">
+                  <label class="toggle-chip toggle-yes">
+                    <input type="radio" name="paid" value="是" />
+                    <span>✓ 是</span>
+                  </label>
+                  <label class="toggle-chip toggle-no">
+                    <input type="radio" name="paid" value="否" checked />
+                    <span>✕ 否</span>
+                  </label>
+                </div>
+                <span class="field-error" data-error-for="paid"></span>
+              </div>
+
+              <div class="field-group">
+                <label>是否交付 <span class="req-badge">必填</span></label>
+                <div class="toggle-pair" role="radiogroup" aria-label="是否交付">
+                  <label class="toggle-chip toggle-yes">
+                    <input type="radio" name="delivered" value="是" />
+                    <span>✓ 是</span>
+                  </label>
+                  <label class="toggle-chip toggle-no">
+                    <input type="radio" name="delivered" value="否" checked />
+                    <span>✕ 否</span>
+                  </label>
+                </div>
+                <span class="field-error" data-error-for="delivered"></span>
+              </div>
+
+              <div class="field-group field-span-2">
+                <div class="label-with-action">
+                  <label for="reg-startDate">
+                    方案开始时间（DD/MM/YYYY） <span class="req-badge">必填</span>
+                  </label>
+                  <div class="helper-btn-row">
+                    <button type="button" class="mini-helper-btn" data-set-today="reg-startDate">
+                      今天
+                    </button>
+                    <button type="button" class="mini-helper-btn" data-set-target="reg-startDate" data-set-value="0">
+                      不确定填 0
+                    </button>
+                  </div>
+                </div>
+                <input
+                  id="reg-startDate"
+                  name="startDate"
+                  type="text"
+                  inputmode="numeric"
+                  placeholder="DD/MM/YYYY（如 07/12/2026），不确定先填 0"
+                  required
+                />
+                <span class="field-error" data-error-for="startDate"></span>
+              </div>
+            </div>
+
+            <div class="form-footer">
+              <button type="button" id="reset-register-btn" class="btn btn-outline">
+                清空表单
+              </button>
+              <button type="submit" id="submit-register-btn" class="btn btn-primary">
+                <span>提交登记</span>
+              </button>
+            </div>
+          </form>
+
+          <!-- Live Record Preview (Desktop side card) -->
+          <aside class="preview-column desktop-preview">
+            <div class="slip-card">
+              <div class="slip-header">
+                <span class="slip-kicker">信息预览</span>
+                <span class="slip-badge" id="preview-plan">Pro</span>
+              </div>
+              <div class="slip-body">
+                <div class="slip-guest-name" id="preview-name">未填写</div>
+                <div class="slip-contact" id="preview-contact">微信：— · 电话：—</div>
+
+                <div class="slip-price-box">
+                  <span class="slip-price-label">方案价格</span>
+                  <span class="slip-price-val" id="preview-price">CNY 0</span>
+                </div>
+
+                <div class="slip-stamps">
+                  <span class="wax-stamp stamp-unpaid" id="preview-paid">未支付</span>
+                  <span class="wax-stamp stamp-pending" id="preview-delivered">未交付</span>
+                </div>
+
+                <div class="slip-meta-row">
+                  <span>方案开始时间</span>
+                  <strong id="preview-date">未填写</strong>
+                </div>
+              </div>
+              <div class="slip-footer">
+                <img src="./assets/goodsir-desk.jpg" alt="好先生账本插画" class="slip-mini-art" />
+                <p id="preview-comment">确认信息无误后，点击「提交登记」即可保存。</p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== MENU 2: 查看所有用户 ==================== -->
+      <section id="panel-records" class="tab-panel hidden" aria-labelledby="menu-records">
+        <div class="section-banner">
+          <div>
+            <span class="eyebrow">ALL RECORDS</span>
+            <h2>查看所有用户</h2>
+            <p id="ledger-humor-comment" class="section-desc">
+              支持按任意字段排序、修改或删除每条记录。
+            </p>
+          </div>
+          <div class="banner-actions">
+            <button type="button" id="refresh-records-btn" class="btn btn-outline btn-sm">
+              ↻ 刷新
+            </button>
+            <button type="button" id="goto-register-btn" class="btn btn-primary btn-sm desktop-only-inline">
+              + 登记新用户
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Summary Strip -->
+        <div class="kpi-strip">
+          <div class="kpi-card">
+            <span class="kpi-label">总用户数</span>
+            <strong class="kpi-value" id="kpi-total">0</strong>
+            <span class="kpi-sub">全部已登记</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">已支付</span>
+            <strong class="kpi-value kpi-green" id="kpi-paid">0</strong>
+            <span class="kpi-sub" id="kpi-unpaid-sub">未支付 0</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">已交付</span>
+            <strong class="kpi-value kpi-gold" id="kpi-delivered">0</strong>
+            <span class="kpi-sub" id="kpi-undelivered-sub">未交付 0</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">方案分布</span>
+            <strong class="kpi-value" id="kpi-premium">0</strong>
+            <span class="kpi-sub" id="kpi-tbd-sub">Pro 0 · Max 0 · Ultra 0 · TBD 0</span>
+          </div>
+        </div>
+
+        <!-- Filter & Search Toolbar -->
+        <div class="toolbar-card">
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input
+              id="search-input"
+              type="search"
+              placeholder="搜索 Name/称号、微信号、电话、币种..."
+            />
+          </div>
+
+          <div class="filter-controls">
+            <select id="filter-plan" aria-label="按购买方案筛选">
+              <option value="ALL">全部方案</option>
+              <option value="Pro">Pro</option>
+              <option value="Max">Max</option>
+              <option value="Ultra">Ultra</option>
+              <option value="TBD">TBD</option>
+            </select>
+            <select id="filter-paid" aria-label="按是否支付筛选">
+              <option value="ALL">支付：全部</option>
+              <option value="是">已支付</option>
+              <option value="否">未支付</option>
+            </select>
+            <select id="filter-delivered" aria-label="按是否交付筛选">
+              <option value="ALL">交付：全部</option>
+              <option value="是">已交付</option>
+              <option value="否">未交付</option>
+            </select>
+            <button type="button" id="clear-filters-btn" class="btn btn-outline btn-sm">
+              重置
+            </button>
+          </div>
+
+          <!-- Mobile Dedicated Sort Controls (All 9 fields + asc/desc toggle) -->
+          <div class="mobile-sort-bar" aria-label="排序设置">
+            <label for="mobile-sort-select" class="mobile-sort-label">排序</label>
+            <select id="mobile-sort-select" class="mobile-sort-select" aria-label="选择排序字段">
+              <option value="">默认顺序</option>
+              <option value="name">Name/称号</option>
+              <option value="wechat">微信号</option>
+              <option value="phone">电话</option>
+              <option value="plan">购买方案</option>
+              <option value="price">方案价格</option>
+              <option value="currency">币种</option>
+              <option value="paid">是否支付</option>
+              <option value="delivered">是否交付</option>
+              <option value="startDate">方案开始时间</option>
+              <option value="updatedBy">操作人</option>
+            </select>
+            <button
+              type="button"
+              id="mobile-sort-dir-btn"
+              class="btn btn-outline btn-sm mobile-sort-dir-btn"
+              disabled
+              title="切换升序或降序"
+            >
+              升序 ▲
+            </button>
+          </div>
+        </div>
+
+        <!-- Records Container: Desktop Table + Mobile Card List -->
+        <div class="table-card">
+          <div class="table-meta-bar">
+            <div class="table-meta-left">
+              <span id="table-showing-text">共 0 条记录</span>
+              <span id="last-sync-text" class="sync-badge">自动同步已开启</span>
+            </div>
+            <span id="table-sort-indicator" class="sort-indicator-pill">排序：默认</span>
+          </div>
+
+          <!-- Desktop Table View -->
+          <div class="table-scroll desktop-table-wrap">
+            <table class="ledger-table" id="records-table">
+              <thead>
+                <tr>
+                  <th>
+                    <button type="button" class="sort-btn" data-sort-field="name">
+                      <span>Name/称号</span><span class="sort-arrow">⇅</span>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="sort-btn" data-sort-field="wechat">
+                      <span>微信号</span><span class="sort-arrow">⇅</span>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="sort-btn" data-sort-field="phone">
+                      <span>电话</span><span class="sort-arrow">⇅</span>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="sort-btn" data-sort-field="plan">
+                      <span>购买方案</span><span class="sort-arrow">⇅</span>
+                    </button>
+                  </th>
+                  <th class="col-num">
+                    <button type="button" class="sort-btn" data-sort-field="price">
+                      <span>方案价格</span><span class="sort-arrow">⇅</span>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="sort-btn" data-sort-field="currency">
+                      <span>币种</span><span class="sort-arrow">⇅</span>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="sort-btn" data-sort-field="paid">
+                      <span>是否支付</span><span class="sort-arrow">⇅</span>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="sort-btn" data-sort-field="delivered">
+                      <span>是否交付</span><span class="sort-arrow">⇅</span>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="sort-btn" data-sort-field="startDate">
+                      <span>方案开始时间</span><span class="sort-arrow">⇅</span>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="sort-btn" data-sort-field="updatedBy">
+                      <span>操作人</span><span class="sort-arrow">⇅</span>
+                    </button>
+                  </th>
+                  <th class="col-actions">操作</th>
+                </tr>
+              </thead>
+              <tbody id="records-tbody"></tbody>
+            </table>
+          </div>
+
+          <!-- Mobile Card List View -->
+          <div id="records-mobile-list" class="mobile-cards-list"></div>
+
+          <!-- Shared Empty State -->
+          <div id="records-empty" class="empty-state hidden">
+            <img src="./assets/goodsir-desk.jpg" alt="暂无记录" class="empty-illustration" />
+            <h3>暂无用户记录</h3>
+            <p>当前没有符合条件的记录，可以先登记一位新用户。</p>
+            <button type="button" id="empty-register-btn" class="btn btn-primary btn-sm">
+              + 登记新用户
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Fixed Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav" aria-label="手机端底部导航">
+      <button
+        type="button"
+        class="bottom-nav-btn active"
+        data-tab="register"
+        id="mobile-menu-register"
+      >
+        <span class="bottom-nav-icon">✒️</span>
+        <span class="bottom-nav-label">登记新用户</span>
+      </button>
+      <button
+        type="button"
+        class="bottom-nav-btn"
+        data-tab="records"
+        id="mobile-menu-records"
+      >
+        <span class="bottom-nav-icon-wrap">
+          <span class="bottom-nav-icon">📒</span>
+          <span id="mobile-records-count-badge" class="bottom-nav-badge">0</span>
+        </span>
+        <span class="bottom-nav-label">查看所有用户</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Shared Datalist for Currencies -->
+  <datalist id="currency-options">
+    <option value="CNY">CNY · 人民币</option>
+    <option value="USD">USD · 美元</option>
+    <option value="SGD">SGD · 新加坡元</option>
+    <option value="HKD">HKD · 港币</option>
+    <option value="EUR">EUR · 欧元</option>
+    <option value="GBP">GBP · 英镑</option>
+    <option value="JPY">JPY · 日元</option>
+    <option value="AUD">AUD · 澳元</option>
+    <option value="CAD">CAD · 加元</option>
+    <option value="TWD">TWD · 新台币</option>
+    <option value="MYR">MYR · 马币</option>
+  </datalist>
+
+  <!-- ==================== EDIT RECORD MODAL ==================== -->
+  <div id="edit-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">EDIT RECORD</span>
+          <h3 id="edit-modal-title">修改用户信息</h3>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="edit-modal" aria-label="关闭">✕</button>
+      </div>
+
+      <form id="edit-form" class="goodsir-form modal-form-wrap" novalidate>
+        <div class="modal-body">
+          <div id="edit-conflict-banner" class="conflict-banner hidden" role="alert">
+            <div id="edit-conflict-text" class="conflict-text"></div>
+            <button type="button" id="reload-conflict-record-btn" class="btn btn-outline btn-sm">
+              加载最新数据
+            </button>
+          </div>
+          <input type="hidden" id="edit-id" name="id" />
+
+          <div class="form-grid">
+            <div class="field-group field-span-2">
+              <label for="edit-name">Name/称号 <span class="req-badge">必填</span></label>
+              <input id="edit-name" name="name" type="text" maxlength="120" required />
+              <span class="field-error" data-edit-error-for="name"></span>
+            </div>
+
+            <div class="field-group">
+              <label for="edit-wechat">微信号 <span class="opt-badge">选填</span></label>
+              <input id="edit-wechat" name="wechat" type="text" autocapitalize="none" maxlength="100" />
+              <span class="field-error" data-edit-error-for="wechat"></span>
+            </div>
+
+            <div class="field-group">
+              <label for="edit-phone">电话 <span class="opt-badge">选填</span></label>
+              <input id="edit-phone" name="phone" type="tel" inputmode="tel" maxlength="50" />
+              <span class="field-error" data-edit-error-for="phone"></span>
+            </div>
+
+            <div class="field-group field-span-2">
+              <label>购买方案 <span class="req-badge">必填</span></label>
+              <div class="plan-selector plan-selector-compact">
+                <label class="plan-card">
+                  <input type="radio" name="plan" value="Pro" />
+                  <span class="plan-card-body"><span class="plan-name">Pro</span></span>
+                </label>
+                <label class="plan-card">
+                  <input type="radio" name="plan" value="Max" />
+                  <span class="plan-card-body"><span class="plan-name">Max</span></span>
+                </label>
+                <label class="plan-card">
+                  <input type="radio" name="plan" value="Ultra" />
+                  <span class="plan-card-body"><span class="plan-name">Ultra</span></span>
+                </label>
+                <label class="plan-card">
+                  <input type="radio" name="plan" value="TBD" />
+                  <span class="plan-card-body"><span class="plan-name">TBD</span></span>
+                </label>
+              </div>
+              <span class="field-error" data-edit-error-for="plan"></span>
+            </div>
+
+            <div class="field-group">
+              <div class="label-with-action">
+                <label for="edit-price">方案价格 <span class="req-badge">必填</span></label>
+                <button type="button" class="mini-helper-btn" data-set-target="edit-price" data-set-value="0">填 0</button>
+              </div>
+              <input id="edit-price" name="price" type="number" min="0" step="any" inputmode="decimal" required />
+              <span class="field-error" data-edit-error-for="price"></span>
+            </div>
+
+            <div class="field-group">
+              <label for="edit-currency">币种 <span class="req-badge">必填</span></label>
+              <input id="edit-currency" name="currency" type="text" list="currency-options" autocapitalize="characters" maxlength="12" required />
+              <span class="field-error" data-edit-error-for="currency"></span>
+            </div>
+
+            <div class="field-group">
+              <label>是否支付 <span class="req-badge">必填</span></label>
+              <div class="toggle-pair">
+                <label class="toggle-chip toggle-yes">
+                  <input type="radio" name="paid" value="是" />
+                  <span>✓ 是</span>
+                </label>
+                <label class="toggle-chip toggle-no">
+                  <input type="radio" name="paid" value="否" />
+                  <span>✕ 否</span>
+                </label>
+              </div>
+              <span class="field-error" data-edit-error-for="paid"></span>
+            </div>
+
+            <div class="field-group">
+              <label>是否交付 <span class="req-badge">必填</span></label>
+              <div class="toggle-pair">
+                <label class="toggle-chip toggle-yes">
+                  <input type="radio" name="delivered" value="是" />
+                  <span>✓ 是</span>
+                </label>
+                <label class="toggle-chip toggle-no">
+                  <input type="radio" name="delivered" value="否" />
+                  <span>✕ 否</span>
+                </label>
+              </div>
+              <span class="field-error" data-edit-error-for="delivered"></span>
+            </div>
+
+            <div class="field-group field-span-2">
+              <div class="label-with-action">
+                <label for="edit-startDate">方案开始时间（DD/MM/YYYY 或 0） <span class="req-badge">必填</span></label>
+                <div class="helper-btn-row">
+                  <button type="button" class="mini-helper-btn" data-set-today="edit-startDate">今天</button>
+                  <button type="button" class="mini-helper-btn" data-set-target="edit-startDate" data-set-value="0">填 0</button>
+                </div>
+              </div>
+              <input id="edit-startDate" name="startDate" type="text" inputmode="numeric" placeholder="DD/MM/YYYY 或 0" required />
+              <span class="field-error" data-edit-error-for="startDate"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="edit-modal">取消</button>
+          <button type="submit" id="save-edit-btn" class="btn btn-primary">保存修改</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== DELETE CONFIRM MODAL ==================== -->
+  <div id="delete-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">CONFIRM DELETE</span>
+          <h3 id="delete-modal-title">确认删除</h3>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="delete-modal" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="delete-copy">
+          确定要删除 <strong id="delete-target-name"></strong> 的记录吗？
+          <br />
+          <span class="muted-note">删除后无法恢复。</span>
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="delete-modal">取消</button>
+        <button type="button" id="confirm-delete-btn" class="btn btn-danger">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GOOGLE SHEETS STATUS MODAL ==================== -->
+  <div id="sheets-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="sheets-modal-title">
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">DATABASE</span>
+          <h3 id="sheets-modal-title">数据库连接状态</h3>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="sheets-modal" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body sheets-modal-body">
+        <div id="sheets-status-banner" class="sheets-status-box"></div>
+
+        <div class="sheets-guide">
+          <h4>连接 Google Sheets（免 Google Cloud，2 分钟完成）：</h4>
+          <ol>
+            <li>在 Google Drive 打开你的 Google Sheet，点顶部菜单 <strong>扩展程序 → Apps Script</strong>。</li>
+            <li>将项目中 <code>google-apps-script/Code.gs</code> 的代码粘贴进去并填好顶部的 <code>API_SECRET</code>。</li>
+            <li>点击右上角 <strong>部署 → 新建部署 → Web 应用</strong>（谁可以访问选「任何人」），复制生成的 <code>/exec</code> 网址填入 <code>.env</code> 重启即可！</li>
+          </ol>
+          <p class="muted-note">同时支持 Google Cloud Service Account 方式，详见 <code>.env.example</code>。</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-modal="sheets-modal">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN ACCOUNTS MODAL ==================== -->
+  <div id="admins-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="admins-modal-title">
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">ADMIN ACCOUNTS</span>
+          <h3 id="admins-modal-title">管理员账号管理</h3>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="admins-modal" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-note" style="margin-top:0;">
+          支持多人同时登录各自账号，每条记录会自动标注最后操作人。
+        </p>
+
+        <div id="admins-list" class="admins-list"></div>
+
+        <form id="add-admin-form" class="goodsir-form add-admin-box" novalidate>
+          <h4>新增管理员</h4>
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="new-admin-username">用户名 <span class="req-badge">必填</span></label>
+              <input
+                id="new-admin-username"
+                name="username"
+                type="text"
+                autocapitalize="none"
+                placeholder="2-32位字母/数字/中文"
+                maxlength="32"
+                required
+              />
+            </div>
+            <div class="field-group">
+              <label for="new-admin-password">密码 <span class="req-badge">必填</span></label>
+              <input
+                id="new-admin-password"
+                name="password"
+                type="password"
+                placeholder="至少 6 位"
+                maxlength="100"
+                required
+              />
+            </div>
+          </div>
+          <div id="add-admin-error" class="form-alert hidden" style="margin-top:10px;margin-bottom:0;" role="alert"></div>
+          <div style="margin-top:12px;display:flex;justify-content:flex-end;">
+            <button type="submit" id="add-admin-submit-btn" class="btn btn-primary btn-sm">
+              + 添加管理员
+            </button>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="admins-modal">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./js/config.js?v=6" defer></script>
+  <script src="./js/app.js?v=6" defer></script>
+</body>
+</html>

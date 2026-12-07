@@ -1,0 +1,25 @@
+{
+  "name": "GoodSir Tracker · 好先生",
+  "short_name": "GoodSir",
+  "description": "好先生客户购买记录管理系统（直连 Google Sheets）",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#faf5ea",
+  "theme_color": "#153b2e",
+  "icons": [
+    {
+      "src": "./assets/goodsir-portrait.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/goodsir-portrait.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}
