@@ -1242,6 +1242,11 @@
       document.body.style.overflow = 'hidden';
     });
 
+    const forceUpdateBtn = $('force-update-btn');
+    if (forceUpdateBtn) {
+      forceUpdateBtn.addEventListener('click', forceClearCacheAndReload);
+    }
+
     const regForm = $('register-form');
     renderPlanDetailControl('reg', 'Claude', 'Pro');
     regForm.addEventListener('submit', handleRegisterSubmit);
@@ -1387,12 +1392,57 @@
     $('confirm-delete-btn').addEventListener('click', confirmDelete);
   }
 
-  function registerPwaServiceWorker() {
-    if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
+  async function forceClearCacheAndReload() {
+    showToast('正在清除缓存并拉取最新版...', 'info');
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    } catch {
+      // ignore cleanup errors and reload anyway
     }
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set('refresh', String(Date.now()));
+    window.location.replace(nextUrl.toString());
+  }
+
+  function registerPwaServiceWorker() {
+    if (!('serviceWorker' in navigator) || window.location.protocol === 'file:') return;
+
+    let reloading = false;
+    const hadController = Boolean(navigator.serviceWorker.controller);
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloading || !hadController) return;
+      reloading = true;
+      window.location.reload();
+    });
+
+    let lastSwUpdateCheck = 0;
+    window.addEventListener('load', () => {
+      navigator.serviceWorker
+        .register('./sw.js', { updateViaCache: 'none' })
+        .then((reg) => {
+          reg.update().catch(() => {});
+          lastSwUpdateCheck = Date.now();
+
+          document.addEventListener('visibilitychange', () => {
+            if (
+              document.visibilityState === 'visible' &&
+              Date.now() - lastSwUpdateCheck > 60000
+            ) {
+              lastSwUpdateCheck = Date.now();
+              reg.update().catch(() => {});
+            }
+          });
+        })
+        .catch(() => {});
+    });
   }
 
   bindEvents();

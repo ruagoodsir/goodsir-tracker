@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Noto+Serif+SC:wght@500;700;900&family=Playfair+Display:ital,wght@0,600;0,800;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=7" />
+  <link rel="stylesheet" href="./css/style.css?v=8" />
 </head>
 <body>
   <!-- Toast Notifications -->
@@ -895,10 +895,11 @@
             <li>将项目中 <code>google-apps-script/Code.gs</code> 的代码粘贴进去并填好顶部的 <code>API_SECRET</code>。</li>
             <li>点击右上角 <strong>部署 → 新建部署 → Web 应用</strong>（谁可以访问选「任何人」），复制生成的 <code>/exec</code> 网址填入 <code>.env</code> 重启即可！</li>
           </ol>
-          <p class="muted-note">同时支持 Google Cloud Service Account 方式，详见 <code>.env.example</code>。</p>
+          <p class="muted-note">当前前端版本：<code>v8</code>（打开 App 会自动检查更新；若仍显示旧缓存，可点下方一键强制更新）。</p>
         </div>
       </div>
       <div class="modal-footer">
+        <button type="button" id="force-update-btn" class="btn btn-outline">↻ 清除缓存并更新</button>
         <button type="button" class="btn btn-primary" data-close-modal="sheets-modal">知道了</button>
       </div>
     </div>
@@ -962,7 +963,7 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=7" defer></script>
-  <script src="./js/app.js?v=7" defer></script>
+  <script src="./js/config.js?v=8" defer></script>
+  <script src="./js/app.js?v=8" defer></script>
 </body>
 </html>
