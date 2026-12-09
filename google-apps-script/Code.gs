@@ -1,10 +1,10 @@
 /**
- * GoodSir Tracker — Google Apps Script Serverless Backend (v3)
+ * GoodSir Tracker — Google Apps Script Serverless Backend (v4)
  * 支持：
  * 1. GitHub Pages / 手机 PWA App 直连（内置管理员登录 + HMAC-SHA256 签名 Token，前端零密码）
  * 2. Node.js 服务端直连（兼容 API_SECRET 模式）
  * 3. LockService.getScriptLock() 服务端写操作排队锁 + 乐观锁冲突检测（409）
- * 4. 14 列 GoodSirRecords（购买方案 + 具体计划联动）与 GoodSirAdmins（4 列）工作表，旧表自动无损迁移插入「具体计划」列
+ * 4. 17 列 GoodSirRecords（含具体计划、交付号邮箱、账号状态 ON/OFF、下次续费时间）与 GoodSirAdmins，旧表自动无损迁移
  */
 
 // ==================== 配置区（仅保存在你的私人 Google Sheet 内） ====================
@@ -41,6 +41,7 @@ const PLAN_OPTIONS_MAP = {
 
 const ALLOWED_PLANS = ['Claude', 'Gemini', 'ChatGPT', 'Grok', 'TBD'];
 const ALLOWED_YES_NO = ['是', '否'];
+const ALLOWED_ACCOUNT_STATUS = ['ON', 'OFF'];
 
 const RECORD_HEADERS = [
   'ID',
@@ -53,7 +54,10 @@ const RECORD_HEADERS = [
   '币种',
   '是否支付',
   '是否交付',
+  '交付号邮箱',
+  '账号状态',
   '方案开始时间',
+  '下次续费时间',
   '创建时间',
   '更新时间',
   '最后操作人',
@@ -66,7 +70,7 @@ const ADMIN_HEADERS = ['用户名', '密码哈希', '添加人', '创建时间']
 function doGet() {
   return jsonResponse({
     ok: true,
-    service: 'GoodSir Tracker Apps Script v3',
+    service: 'GoodSir Tracker Apps Script v4',
     message: '服务正常运行中，请通过 GoodSir Tracker 打开。',
   });
 }
@@ -181,7 +185,10 @@ function doPost(e) {
           currency: validated.data.currency,
           paid: validated.data.paid,
           delivered: validated.data.delivered,
+          deliveryEmail: validated.data.deliveryEmail,
+          accountStatus: validated.data.accountStatus,
           startDate: validated.data.startDate,
+          nextRenewalDate: validated.data.nextRenewalDate,
           createdAt: now,
           updatedAt: now,
           updatedBy: actor,
@@ -532,11 +539,42 @@ function validateRecordInput(payload) {
   const delivered = String(payload && payload.delivered !== undefined ? payload.delivered : '').trim();
   if (ALLOWED_YES_NO.indexOf(delivered) === -1) errors.delivered = '是否交付请选择「是」或「否」';
 
+  let deliveryEmail = '';
+  let accountStatus = '';
+  if (delivered === '是') {
+    deliveryEmail = String(
+      payload && payload.deliveryEmail !== undefined ? payload.deliveryEmail : ''
+    ).trim();
+    if (!deliveryEmail) {
+      errors.deliveryEmail = '已交付时，交付号邮箱为必填项';
+    } else if (deliveryEmail.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(deliveryEmail)) {
+      errors.deliveryEmail = '请输入有效的交付号邮箱地址';
+    }
+
+    accountStatus = String(
+      payload && payload.accountStatus !== undefined ? payload.accountStatus : ''
+    )
+      .trim()
+      .toUpperCase();
+    if (ALLOWED_ACCOUNT_STATUS.indexOf(accountStatus) === -1) {
+      errors.accountStatus = '已交付时，账号状态必须选择 ON 或 OFF';
+    }
+  }
+
   const startDate = String(payload && payload.startDate !== undefined ? payload.startDate : '').trim();
   if (!startDate) {
     errors.startDate = '请填写方案开始时间（DD/MM/YYYY 或 0）';
   } else if (!isValidStartDate(startDate)) {
-    errors.startDate = '日期格式需为 DD/MM/YYYY（如 07/12/2026），不确定请填 0';
+    errors.startDate = '日期格式需为 DD/MM/YYYY（如 09/12/2026），不确定请填 0';
+  }
+
+  const nextRenewalDate = String(
+    payload && payload.nextRenewalDate !== undefined ? payload.nextRenewalDate : ''
+  ).trim();
+  if (!nextRenewalDate) {
+    errors.nextRenewalDate = '请填写下次续费时间（DD/MM/YYYY 或 0）';
+  } else if (!isValidStartDate(nextRenewalDate)) {
+    errors.nextRenewalDate = '下次续费时间格式需为 DD/MM/YYYY（如 09/01/2027），不确定请填 0';
   }
 
   const keys = Object.keys(errors);
@@ -556,7 +594,10 @@ function validateRecordInput(payload) {
       currency: currency,
       paid: paid,
       delivered: delivered,
+      deliveryEmail: deliveryEmail,
+      accountStatus: accountStatus,
       startDate: startDate,
+      nextRenewalDate: nextRenewalDate,
     },
   };
 }
@@ -585,18 +626,26 @@ function ensureRecordsSheet() {
     sheet = ss.insertSheet(RECORDS_SHEET_NAME);
   }
   const lastCol = RECORD_HEADERS.length;
-  const firstRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  let firstRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
 
-  // 自动无损迁移旧 13 列表结构：如果在第 6 列（F1）检测到「方案价格」，在其左侧插入「具体计划」列
+  // 自动无损迁移 1：旧 13 列表（F1 === 方案价格）-> 在 E 列后插入「具体计划」
   if (String(firstRow[0] || '') === 'ID' && String(firstRow[5] || '') === '方案价格') {
     sheet.insertColumnAfter(5);
+    firstRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  }
+
+  // 自动无损迁移 2：旧 14 列表（K1 === 方案开始时间）-> 插入「交付号邮箱」「账号状态」与「下次续费时间」
+  if (String(firstRow[0] || '') === 'ID' && String(firstRow[10] || '') === '方案开始时间') {
+    sheet.insertColumnsAfter(10, 2); // K: 交付号邮箱, L: 账号状态 (原 K 移至 M)
+    sheet.insertColumnAfter(13); // N: 下次续费时间 (原 L/M/N 移至 O/P/Q)
     styleHeaderRow(sheet, RECORD_HEADERS);
     return sheet;
   }
 
   if (
     String(firstRow[0] || '') !== RECORD_HEADERS[0] ||
-    String(firstRow[5] || '') !== RECORD_HEADERS[5] ||
+    String(firstRow[10] || '') !== RECORD_HEADERS[10] ||
+    String(firstRow[13] || '') !== RECORD_HEADERS[13] ||
     String(firstRow[lastCol - 1] || '') !== RECORD_HEADERS[lastCol - 1]
   ) {
     styleHeaderRow(sheet, RECORD_HEADERS);
@@ -645,10 +694,13 @@ function rowToRecord(row) {
     currency: formatCellAsText(row[7]) || 'CNY',
     paid: formatCellAsText(row[8]) || '否',
     delivered: formatCellAsText(row[9]) || '否',
-    startDate: formatCellAsText(row[10]) || '0',
-    createdAt: formatCellAsText(row[11]),
-    updatedAt: formatCellAsText(row[12]),
-    updatedBy: formatCellAsText(row[13]),
+    deliveryEmail: formatCellAsText(row[10]),
+    accountStatus: formatCellAsText(row[11]),
+    startDate: formatCellAsText(row[12]) || '0',
+    nextRenewalDate: formatCellAsText(row[13]) || '0',
+    createdAt: formatCellAsText(row[14]),
+    updatedAt: formatCellAsText(row[15]),
+    updatedBy: formatCellAsText(row[16]),
   };
 }
 
@@ -664,7 +716,10 @@ function recordToRow(r) {
     String(r.currency || 'CNY'),
     String(r.paid || '否'),
     String(r.delivered || '否'),
+    String(r.deliveryEmail || ''),
+    String(r.accountStatus || ''),
     String(r.startDate || '0'),
+    String(r.nextRenewalDate || '0'),
     String(r.createdAt || ''),
     String(r.updatedAt || ''),
     String(r.updatedBy || ''),
@@ -673,7 +728,9 @@ function recordToRow(r) {
 
 function writeRecordRow(sheet, rowIndex, record) {
   const range = sheet.getRange(rowIndex, 1, 1, RECORD_HEADERS.length);
-  const formats = [['@', '@', '@', '@', '@', '@', '0.##', '@', '@', '@', '@', '@', '@', '@']];
+  const formats = [
+    ['@', '@', '@', '@', '@', '@', '0.##', '@', '@', '@', '@', '@', '@', '@', '@', '@', '@'],
+  ];
   range.setNumberFormats(formats);
   range.setValues([recordToRow(record)]);
 }
@@ -742,7 +799,10 @@ function updateRecord(id, data, expectedUpdatedAt, actor) {
     currency: data.currency,
     paid: data.paid,
     delivered: data.delivered,
+    deliveryEmail: data.deliveryEmail,
+    accountStatus: data.accountStatus,
     startDate: data.startDate,
+    nextRenewalDate: data.nextRenewalDate,
     createdAt: existing.createdAt,
     updatedAt: new Date().toISOString(),
     updatedBy: actor || existing.updatedBy || '',

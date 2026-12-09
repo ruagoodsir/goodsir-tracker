@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Noto+Serif+SC:wght@500;700;900&family=Playfair+Display:ital,wght@0,600;0,800;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=8" />
+  <link rel="stylesheet" href="./css/style.css?v=9" />
 </head>
 <body>
   <!-- Toast Notifications -->
@@ -22,7 +22,6 @@
 
   <!-- ==================== LOGIN VIEW ==================== -->
   <main id="login-view" class="login-view">
-    <div class="login-backdrop-pattern" aria-hidden="true"></div>
     <section class="login-card" aria-label="管理员登录">
       <div class="login-art-pane">
         <div class="editorial-tag">
@@ -43,14 +42,14 @@
         </div>
 
         <h1 class="login-brand-title">GoodSir Tracker</h1>
-        <p class="login-brand-sub">好先生 · 客户购买记录系统</p>
+        <p class="login-brand-sub">好先生 · 客户购买与续费管家</p>
 
         <blockquote class="login-quote">
-          简单记录，清晰管理，每一笔都井井有条。
+          简单记录，清爽管理，每一笔续费都不漏。
         </blockquote>
 
         <div class="mustache-divider" aria-hidden="true">
-          <svg viewBox="0 0 120 24" width="84" height="17" fill="currentColor">
+          <svg viewBox="0 0 120 24" width="76" height="15" fill="currentColor">
             <path d="M60 12.5C55 5 44 2 34 5.5C26 8.3 20 15 11 14C6 13.4 3 10 2 8C1 13.5 6 20 16 20C27 20 35 14 44 13.5C51 13 56 15.5 60 18.5C64 15.5 69 13 76 13.5C85 14 93 20 104 20C114 20 119 13.5 118 8C117 10 114 13.4 109 14C100 15 94 8.3 86 5.5C76 2 65 5 60 12.5Z"/>
           </svg>
         </div>
@@ -60,7 +59,7 @@
         <div class="login-header">
           <span class="pill-badge pill-green">管理员登录</span>
           <h2>欢迎回来</h2>
-          <p>请输入管理员账号和密码以进入系统。</p>
+          <p>请输入管理员账号和密码进入系统。</p>
         </div>
 
         <form id="login-form" class="goodsir-form" novalidate>
@@ -109,7 +108,7 @@
 
         <div class="login-footnote">
           <span class="footnote-icon">🎩</span>
-          <span>数据与管理员权限保存在你的私人 Google Sheet，手机可添加到主屏幕作为 App 使用。</span>
+          <span>数据保存在你的私人 Google Sheet，手机可添加到主屏幕作为 App 使用。</span>
         </div>
       </div>
     </section>
@@ -124,7 +123,7 @@
             type="button"
             id="goodsir-avatar-btn"
             class="goodsir-avatar-btn"
-            title="点击切换好先生提示"
+            title="点一下听好先生提醒"
           >
             <img
               id="nav-mascot-img"
@@ -134,11 +133,11 @@
           </button>
           <div class="brand-text">
             <div class="brand-title-row">
-              <span class="brand-name">GoodSir Tracker</span>
+              <span class="brand-name">GoodSir</span>
               <span class="brand-cn">好先生</span>
             </div>
             <button type="button" id="quip-bubble" class="quip-bubble" title="点击换一句">
-              账目清楚，心里不慌。
+              账目清爽，续费不漏。
             </button>
           </div>
         </div>
@@ -171,7 +170,7 @@
             type="button"
             id="storage-status-btn"
             class="status-chip status-local"
-            title="查看数据库连接状态"
+            title="查看数据库连接与更新"
           >
             <span class="status-dot"></span>
             <span id="storage-status-text">本地模式</span>
@@ -181,13 +180,13 @@
             type="button"
             id="admins-manage-btn"
             class="admin-pill admin-pill-btn"
-            title="查看或添加管理员账号"
+            title="管理员账号管理"
           >
             <span>🎩</span>
             <span id="current-admin-name" class="admin-name-text">goodsir1</span>
           </button>
 
-          <button type="button" id="logout-btn" class="btn btn-outline btn-sm logout-btn">
+          <button type="button" id="logout-btn" class="btn btn-ghost btn-sm logout-btn">
             退出
           </button>
         </div>
@@ -199,16 +198,15 @@
       <section id="panel-register" class="tab-panel active" aria-labelledby="menu-register">
         <div class="section-banner">
           <div>
-            <span class="eyebrow">NEW RECORD</span>
             <h2>登记新用户</h2>
-            <p class="section-desc">填写用户购买信息，标有「必填」的字段为必填项。</p>
+            <p class="section-desc">按顺序填写客户、方案、交付与续费日期，标注「必填」的为必填项。</p>
           </div>
         </div>
 
         <div class="register-layout">
           <form id="register-form" class="ledger-card goodsir-form" novalidate>
             <div class="form-section-title">
-              <span>基本信息</span>
+              <span>1. 客户信息</span>
               <span class="section-rule"></span>
             </div>
 
@@ -260,7 +258,7 @@
             </div>
 
             <div class="form-section-title">
-              <span>购买方案与价格</span>
+              <span>2. 购买方案与价格</span>
               <span class="section-rule"></span>
             </div>
 
@@ -317,7 +315,7 @@
                     方案价格 <span class="req-badge">必填</span>
                   </label>
                   <button type="button" class="mini-helper-btn" data-set-target="reg-price" data-set-value="0">
-                    不确定填 0
+                    填 0
                   </button>
                 </div>
                 <input
@@ -345,7 +343,7 @@
                     list="currency-options"
                     value="CNY"
                     autocapitalize="characters"
-                    placeholder="例如 CNY / USD / SGD"
+                    placeholder="如 CNY / USD / SGD"
                     maxlength="12"
                     required
                   />
@@ -361,7 +359,7 @@
             </div>
 
             <div class="form-section-title">
-              <span>状态与时间</span>
+              <span>3. 支付、交付与续费时间</span>
               <span class="section-rule"></span>
             </div>
 
@@ -396,17 +394,54 @@
                 <span class="field-error" data-error-for="delivered"></span>
               </div>
 
-              <div class="field-group field-span-2">
+              <!-- Conditional Delivery Fields (Visible only when 是否交付 === 是) -->
+              <div id="reg-delivery-extra" class="conditional-box field-span-2 hidden">
+                <div class="conditional-box-title">交付账号信息</div>
+                <div class="form-grid">
+                  <div class="field-group">
+                    <label for="reg-deliveryEmail">
+                      交付号邮箱 <span class="req-badge">必填</span>
+                    </label>
+                    <input
+                      id="reg-deliveryEmail"
+                      name="deliveryEmail"
+                      type="email"
+                      inputmode="email"
+                      autocapitalize="none"
+                      placeholder="例如 user@gmail.com"
+                      maxlength="160"
+                    />
+                    <span class="field-error" data-error-for="deliveryEmail"></span>
+                  </div>
+
+                  <div class="field-group">
+                    <label>账号状态 <span class="req-badge">必填</span></label>
+                    <div class="toggle-pair" role="radiogroup" aria-label="账号状态">
+                      <label class="toggle-chip toggle-yes">
+                        <input type="radio" name="accountStatus" value="ON" checked />
+                        <span>● ON</span>
+                      </label>
+                      <label class="toggle-chip toggle-no">
+                        <input type="radio" name="accountStatus" value="OFF" />
+                        <span>○ OFF</span>
+                      </label>
+                    </div>
+                    <span class="field-error" data-error-for="accountStatus"></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field-group">
                 <div class="label-with-action">
                   <label for="reg-startDate">
-                    方案开始时间（DD/MM/YYYY） <span class="req-badge">必填</span>
+                    方案开始时间 <span class="req-badge">必填</span>
                   </label>
                   <div class="helper-btn-row">
                     <button type="button" class="mini-helper-btn" data-set-today="reg-startDate">
                       今天
                     </button>
                     <button type="button" class="mini-helper-btn" data-set-target="reg-startDate" data-set-value="0">
-                      不确定填 0
+                      填 0
                     </button>
                   </div>
                 </div>
@@ -415,15 +450,40 @@
                   name="startDate"
                   type="text"
                   inputmode="numeric"
-                  placeholder="DD/MM/YYYY（如 07/12/2026），不确定先填 0"
+                  placeholder="DD/MM/YYYY 或 0"
                   required
                 />
                 <span class="field-error" data-error-for="startDate"></span>
               </div>
+
+              <div class="field-group">
+                <div class="label-with-action">
+                  <label for="reg-nextRenewalDate">
+                    下次续费时间 <span class="req-badge">必填</span>
+                  </label>
+                  <div class="helper-btn-row">
+                    <button type="button" class="mini-helper-btn" data-plus-month-for="reg-nextRenewalDate" data-base-date="reg-startDate">
+                      +1个月
+                    </button>
+                    <button type="button" class="mini-helper-btn" data-set-target="reg-nextRenewalDate" data-set-value="0">
+                      填 0
+                    </button>
+                  </div>
+                </div>
+                <input
+                  id="reg-nextRenewalDate"
+                  name="nextRenewalDate"
+                  type="text"
+                  inputmode="numeric"
+                  placeholder="DD/MM/YYYY 或 0"
+                  required
+                />
+                <span class="field-error" data-error-for="nextRenewalDate"></span>
+              </div>
             </div>
 
             <div class="form-footer">
-              <button type="button" id="reset-register-btn" class="btn btn-outline">
+              <button type="button" id="reset-register-btn" class="btn btn-ghost">
                 清空表单
               </button>
               <button type="submit" id="submit-register-btn" class="btn btn-primary">
@@ -436,7 +496,7 @@
           <aside class="preview-column desktop-preview">
             <div class="slip-card">
               <div class="slip-header">
-                <span class="slip-kicker">信息预览</span>
+                <span class="slip-kicker">🎩 好先生账签预览</span>
                 <span class="slip-badge" id="preview-plan">Claude · Pro</span>
               </div>
               <div class="slip-body">
@@ -451,16 +511,27 @@
                 <div class="slip-stamps">
                   <span class="wax-stamp stamp-unpaid" id="preview-paid">未支付</span>
                   <span class="wax-stamp stamp-pending" id="preview-delivered">未交付</span>
+                  <span class="wax-stamp stamp-paid hidden" id="preview-status">ON</span>
+                </div>
+
+                <div class="slip-meta-row hidden" id="preview-email-row">
+                  <span>交付号邮箱</span>
+                  <strong id="preview-email">—</strong>
                 </div>
 
                 <div class="slip-meta-row">
                   <span>方案开始时间</span>
                   <strong id="preview-date">未填写</strong>
                 </div>
+
+                <div class="slip-meta-row">
+                  <span>下次续费时间</span>
+                  <strong id="preview-renewal">未填写</strong>
+                </div>
               </div>
               <div class="slip-footer">
                 <img src="./assets/goodsir-desk.jpg" alt="好先生账本插画" class="slip-mini-art" />
-                <p id="preview-comment">确认信息无误后，点击「提交登记」即可保存。</p>
+                <p id="preview-comment">核对无误后点击「提交登记」即可保存。</p>
               </div>
             </div>
           </aside>
@@ -471,10 +542,9 @@
       <section id="panel-records" class="tab-panel hidden" aria-labelledby="menu-records">
         <div class="section-banner">
           <div>
-            <span class="eyebrow">ALL RECORDS</span>
             <h2>查看所有用户</h2>
             <p id="ledger-humor-comment" class="section-desc">
-              支持按任意字段排序、修改或删除每条记录。
+              支持按任意字段排序、筛选即将续费账号，并随时修改或删除。
             </p>
           </div>
           <div class="banner-actions">
@@ -492,7 +562,7 @@
           <div class="kpi-card">
             <span class="kpi-label">总用户数</span>
             <strong class="kpi-value" id="kpi-total">0</strong>
-            <span class="kpi-sub">全部已登记</span>
+            <span class="kpi-sub" id="kpi-tbd-sub">Claude 0 · Gemini 0 · GPT 0 · Grok 0</span>
           </div>
           <div class="kpi-card">
             <span class="kpi-label">已支付</span>
@@ -504,22 +574,34 @@
             <strong class="kpi-value kpi-gold" id="kpi-delivered">0</strong>
             <span class="kpi-sub" id="kpi-undelivered-sub">未交付 0</span>
           </div>
-          <div class="kpi-card">
-            <span class="kpi-label">方案分布</span>
-            <strong class="kpi-value" id="kpi-premium">0</strong>
-            <span class="kpi-sub" id="kpi-tbd-sub">Claude 0 · Gemini 0 · ChatGPT 0 · Grok 0 · TBD 0</span>
-          </div>
+          <button type="button" id="kpi-renewal-card" class="kpi-card kpi-card-action" title="点击快速筛选 5 天内即将续费的账号">
+            <span class="kpi-label">即将续费（5天内）</span>
+            <strong class="kpi-value kpi-amber" id="kpi-renewal-count">0</strong>
+            <span class="kpi-sub" id="kpi-renewal-sub">点击筛选待续费账号</span>
+          </button>
         </div>
 
         <!-- Filter & Search Toolbar -->
         <div class="toolbar-card">
-          <div class="search-box">
-            <span class="search-icon" aria-hidden="true">🔍</span>
-            <input
-              id="search-input"
-              type="search"
-              placeholder="搜索 Name/称号、微信号、电话、币种..."
-            />
+          <div class="toolbar-top-row">
+            <div class="search-box">
+              <span class="search-icon" aria-hidden="true">🔍</span>
+              <input
+                id="search-input"
+                type="search"
+                placeholder="搜索姓名、微信号、电话、交付邮箱、方案..."
+              />
+            </div>
+
+            <button
+              type="button"
+              id="filter-upcoming-renewal-btn"
+              class="renewal-filter-chip"
+              aria-pressed="false"
+            >
+              <span>⏰ 即将续费（5天内）</span>
+              <span id="filter-renewal-badge" class="renewal-chip-count">0</span>
+            </button>
           </div>
 
           <div class="filter-controls">
@@ -541,12 +623,12 @@
               <option value="是">已交付</option>
               <option value="否">未交付</option>
             </select>
-            <button type="button" id="clear-filters-btn" class="btn btn-outline btn-sm">
+            <button type="button" id="clear-filters-btn" class="btn btn-ghost btn-sm">
               重置
             </button>
           </div>
 
-          <!-- Mobile Dedicated Sort Controls (All 9 fields + asc/desc toggle) -->
+          <!-- Mobile Dedicated Sort Controls -->
           <div class="mobile-sort-bar" aria-label="排序设置">
             <label for="mobile-sort-select" class="mobile-sort-label">排序</label>
             <select id="mobile-sort-select" class="mobile-sort-select" aria-label="选择排序字段">
@@ -560,7 +642,10 @@
               <option value="currency">币种</option>
               <option value="paid">是否支付</option>
               <option value="delivered">是否交付</option>
+              <option value="deliveryEmail">交付号邮箱</option>
+              <option value="accountStatus">账号状态</option>
               <option value="startDate">方案开始时间</option>
+              <option value="nextRenewalDate">下次续费时间</option>
               <option value="updatedBy">操作人</option>
             </select>
             <button
@@ -627,17 +712,32 @@
                   </th>
                   <th>
                     <button type="button" class="sort-btn" data-sort-field="paid">
-                      <span>是否支付</span><span class="sort-arrow">⇅</span>
+                      <span>支付</span><span class="sort-arrow">⇅</span>
                     </button>
                   </th>
                   <th>
                     <button type="button" class="sort-btn" data-sort-field="delivered">
-                      <span>是否交付</span><span class="sort-arrow">⇅</span>
+                      <span>交付</span><span class="sort-arrow">⇅</span>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="sort-btn" data-sort-field="deliveryEmail">
+                      <span>交付号邮箱</span><span class="sort-arrow">⇅</span>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="sort-btn" data-sort-field="accountStatus">
+                      <span>账号状态</span><span class="sort-arrow">⇅</span>
                     </button>
                   </th>
                   <th>
                     <button type="button" class="sort-btn" data-sort-field="startDate">
-                      <span>方案开始时间</span><span class="sort-arrow">⇅</span>
+                      <span>开始时间</span><span class="sort-arrow">⇅</span>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="sort-btn" data-sort-field="nextRenewalDate">
+                      <span>下次续费时间</span><span class="sort-arrow">⇅</span>
                     </button>
                   </th>
                   <th>
@@ -658,8 +758,8 @@
           <!-- Shared Empty State -->
           <div id="records-empty" class="empty-state hidden">
             <img src="./assets/goodsir-desk.jpg" alt="暂无记录" class="empty-illustration" />
-            <h3>暂无用户记录</h3>
-            <p>当前没有符合条件的记录，可以先登记一位新用户。</p>
+            <h3>暂无符合条件的记录</h3>
+            <p id="empty-state-desc">当前没有匹配的用户记录，可调整筛选或登记一位新用户。</p>
             <button type="button" id="empty-register-btn" class="btn btn-primary btn-sm">
               + 登记新用户
             </button>
@@ -714,7 +814,6 @@
     <div class="modal-dialog modal-lg">
       <div class="modal-header">
         <div>
-          <span class="eyebrow">EDIT RECORD</span>
           <h3 id="edit-modal-title">修改用户信息</h3>
         </div>
         <button type="button" class="modal-close-btn" data-close-modal="edit-modal" aria-label="关闭">✕</button>
@@ -829,9 +928,46 @@
               <span class="field-error" data-edit-error-for="delivered"></span>
             </div>
 
-            <div class="field-group field-span-2">
+            <!-- Conditional Delivery Fields in Edit Modal -->
+            <div id="edit-delivery-extra" class="conditional-box field-span-2 hidden">
+              <div class="conditional-box-title">交付账号信息</div>
+              <div class="form-grid">
+                <div class="field-group">
+                  <label for="edit-deliveryEmail">
+                    交付号邮箱 <span class="req-badge">必填</span>
+                  </label>
+                  <input
+                    id="edit-deliveryEmail"
+                    name="deliveryEmail"
+                    type="email"
+                    inputmode="email"
+                    autocapitalize="none"
+                    placeholder="例如 user@gmail.com"
+                    maxlength="160"
+                  />
+                  <span class="field-error" data-edit-error-for="deliveryEmail"></span>
+                </div>
+
+                <div class="field-group">
+                  <label>账号状态 <span class="req-badge">必填</span></label>
+                  <div class="toggle-pair">
+                    <label class="toggle-chip toggle-yes">
+                      <input type="radio" name="accountStatus" value="ON" />
+                      <span>● ON</span>
+                    </label>
+                    <label class="toggle-chip toggle-no">
+                      <input type="radio" name="accountStatus" value="OFF" />
+                      <span>○ OFF</span>
+                    </label>
+                  </div>
+                  <span class="field-error" data-edit-error-for="accountStatus"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="field-group">
               <div class="label-with-action">
-                <label for="edit-startDate">方案开始时间（DD/MM/YYYY 或 0） <span class="req-badge">必填</span></label>
+                <label for="edit-startDate">方案开始时间 <span class="req-badge">必填</span></label>
                 <div class="helper-btn-row">
                   <button type="button" class="mini-helper-btn" data-set-today="edit-startDate">今天</button>
                   <button type="button" class="mini-helper-btn" data-set-target="edit-startDate" data-set-value="0">填 0</button>
@@ -840,11 +976,23 @@
               <input id="edit-startDate" name="startDate" type="text" inputmode="numeric" placeholder="DD/MM/YYYY 或 0" required />
               <span class="field-error" data-edit-error-for="startDate"></span>
             </div>
+
+            <div class="field-group">
+              <div class="label-with-action">
+                <label for="edit-nextRenewalDate">下次续费时间 <span class="req-badge">必填</span></label>
+                <div class="helper-btn-row">
+                  <button type="button" class="mini-helper-btn" data-plus-month-for="edit-nextRenewalDate" data-base-date="edit-startDate">+1个月</button>
+                  <button type="button" class="mini-helper-btn" data-set-target="edit-nextRenewalDate" data-set-value="0">填 0</button>
+                </div>
+              </div>
+              <input id="edit-nextRenewalDate" name="nextRenewalDate" type="text" inputmode="numeric" placeholder="DD/MM/YYYY 或 0" required />
+              <span class="field-error" data-edit-error-for="nextRenewalDate"></span>
+            </div>
           </div>
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-outline" data-close-modal="edit-modal">取消</button>
+          <button type="button" class="btn btn-ghost" data-close-modal="edit-modal">取消</button>
           <button type="submit" id="save-edit-btn" class="btn btn-primary">保存修改</button>
         </div>
       </form>
@@ -856,7 +1004,6 @@
     <div class="modal-dialog modal-sm">
       <div class="modal-header">
         <div>
-          <span class="eyebrow">CONFIRM DELETE</span>
           <h3 id="delete-modal-title">确认删除</h3>
         </div>
         <button type="button" class="modal-close-btn" data-close-modal="delete-modal" aria-label="关闭">✕</button>
@@ -869,7 +1016,7 @@
         </p>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline" data-close-modal="delete-modal">取消</button>
+        <button type="button" class="btn btn-ghost" data-close-modal="delete-modal">取消</button>
         <button type="button" id="confirm-delete-btn" class="btn btn-danger">确认删除</button>
       </div>
     </div>
@@ -880,8 +1027,7 @@
     <div class="modal-dialog modal-md">
       <div class="modal-header">
         <div>
-          <span class="eyebrow">DATABASE</span>
-          <h3 id="sheets-modal-title">数据库连接状态</h3>
+          <h3 id="sheets-modal-title">数据库连接与版本</h3>
         </div>
         <button type="button" class="modal-close-btn" data-close-modal="sheets-modal" aria-label="关闭">✕</button>
       </div>
@@ -889,13 +1035,11 @@
         <div id="sheets-status-banner" class="sheets-status-box"></div>
 
         <div class="sheets-guide">
-          <h4>连接 Google Sheets（免 Google Cloud，2 分钟完成）：</h4>
+          <h4>连接与更新说明：</h4>
           <ol>
-            <li>在 Google Drive 打开你的 Google Sheet，点顶部菜单 <strong>扩展程序 → Apps Script</strong>。</li>
-            <li>将项目中 <code>google-apps-script/Code.gs</code> 的代码粘贴进去并填好顶部的 <code>API_SECRET</code>。</li>
-            <li>点击右上角 <strong>部署 → 新建部署 → Web 应用</strong>（谁可以访问选「任何人」），复制生成的 <code>/exec</code> 网址填入 <code>.env</code> 重启即可！</li>
+            <li>在 Google Drive 打开你的 Google Sheet，点 <strong>扩展程序 → Apps Script</strong> 粘贴 <code>Code.gs</code> 并部署为 Web 应用。</li>
+            <li>当前前端版本：<code>v9</code>，打开 App 会自动检查更新；若仍显示旧缓存，点下方按钮一键清除并重载。</li>
           </ol>
-          <p class="muted-note">当前前端版本：<code>v8</code>（打开 App 会自动检查更新；若仍显示旧缓存，可点下方一键强制更新）。</p>
         </div>
       </div>
       <div class="modal-footer">
@@ -910,7 +1054,6 @@
     <div class="modal-dialog modal-md">
       <div class="modal-header">
         <div>
-          <span class="eyebrow">ADMIN ACCOUNTS</span>
           <h3 id="admins-modal-title">管理员账号管理</h3>
         </div>
         <button type="button" class="modal-close-btn" data-close-modal="admins-modal" aria-label="关闭">✕</button>
@@ -958,12 +1101,12 @@
         </form>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline" data-close-modal="admins-modal">关闭</button>
+        <button type="button" class="btn btn-ghost" data-close-modal="admins-modal">关闭</button>
       </div>
     </div>
   </div>
 
-  <script src="./js/config.js?v=8" defer></script>
-  <script src="./js/app.js?v=8" defer></script>
+  <script src="./js/config.js?v=9" defer></script>
+  <script src="./js/app.js?v=9" defer></script>
 </body>
 </html>

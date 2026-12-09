@@ -1,10 +1,10 @@
 (() => {
   const GOODSIR_QUIPS = [
-    '账目清楚，心里不慌。',
-    '好先生提醒：记得核对支付和交付状态。',
+    '账目清爽，续费不漏。',
+    '好先生提醒：记得看看 5 天内即将续费的账号。',
     '不确定价格或日期？先填 0 以后再改。',
-    '点击表头或排序菜单可按任意字段排序。',
-    '多人同时协作会自动同步，修改冲突会主动提醒。',
+    '交付后记得填好邮箱和账号状态（ON/OFF）。',
+    '多人同时协作自动同步，修改冲突会主动提醒。',
   ];
 
   const PLAN_OPTIONS_MAP = {
@@ -16,6 +16,7 @@
   };
 
   const ALLOWED_PLANS = Object.keys(PLAN_OPTIONS_MAP);
+  const ALLOWED_ACCOUNT_STATUS = ['ON', 'OFF'];
 
   const FIELD_LABELS = {
     name: 'Name/称号',
@@ -27,7 +28,10 @@
     currency: '币种',
     paid: '是否支付',
     delivered: '是否交付',
+    deliveryEmail: '交付号邮箱',
+    accountStatus: '账号状态',
     startDate: '方案开始时间',
+    nextRenewalDate: '下次续费时间',
     updatedBy: '操作人',
   };
 
@@ -59,7 +63,7 @@
       if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
       else localStorage.removeItem(TOKEN_STORAGE_KEY);
     } catch {
-      // ignore storage quota errors
+      // ignore
     }
   }
 
@@ -76,6 +80,7 @@
       plan: 'ALL',
       paid: 'ALL',
       delivered: 'ALL',
+      upcomingRenewal: false,
     },
     editingUpdatedAt: null,
     conflictLatestRecord: null,
@@ -111,12 +116,27 @@
       .replace(/'/g, '&#39;');
   }
 
+  function formatDateDDMMYYYY(date) {
+    const dd = String(date.getDate()).padStart(2, '0');
+    const mm = String(date.getMonth() + 1).padStart(2, '0');
+    return `${dd}/${mm}/${date.getFullYear()}`;
+  }
+
   function getTodayDDMMYYYY() {
-    const now = new Date();
-    const dd = String(now.getDate()).padStart(2, '0');
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const yyyy = now.getFullYear();
-    return `${dd}/${mm}/${yyyy}`;
+    return formatDateDDMMYYYY(new Date());
+  }
+
+  function addOneMonthFromDDMMYYYY(baseValue) {
+    let baseDate = new Date();
+    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(baseValue || '').trim());
+    if (match && isValidStartDate(baseValue.trim())) {
+      baseDate = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+    }
+    const targetDay = baseDate.getDate();
+    const next = new Date(baseDate.getFullYear(), baseDate.getMonth() + 1, 1);
+    const maxDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+    next.setDate(Math.min(targetDay, maxDay));
+    return formatDateDDMMYYYY(next);
   }
 
   function formatTimeHHMMSS(date = new Date()) {
@@ -138,11 +158,42 @@
     return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
   }
 
+  function isValidEmail(value) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  }
+
   function parseDateForSort(value) {
     if (!value || value === '0') return null;
     const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(value).trim());
     if (!match) return null;
     return Date.UTC(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+  }
+
+  /**
+   * Returns local calendar day difference from today (0 = today, 1 = tomorrow, 5 = in 5 days).
+   * Returns null if date is "0" or invalid.
+   */
+  function getRenewalDaysDiff(nextRenewalDate) {
+    const str = String(nextRenewalDate || '').trim();
+    if (!str || str === '0') return null;
+    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(str);
+    if (!match || !isValidStartDate(str)) return null;
+    const now = new Date();
+    const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const targetUtc = Date.UTC(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+    return Math.round((targetUtc - todayUtc) / 86400000);
+  }
+
+  function isUpcomingRenewal(record) {
+    const diff = getRenewalDaysDiff(record.nextRenewalDate);
+    return diff !== null && diff >= 0 && diff <= 5;
+  }
+
+  function renderRenewalBadgeHtml(nextRenewalDate) {
+    const diff = getRenewalDaysDiff(nextRenewalDate);
+    if (diff === null || diff < 0 || diff > 5) return '';
+    const text = diff === 0 ? '今天续费' : `剩 ${diff} 天`;
+    return `<span class="renewal-soon-tag">${text}</span>`;
   }
 
   function formatPrice(price) {
@@ -171,6 +222,7 @@
     }
   }
 
+  // --- API Layer (Node.js Local OR Direct Google Apps Script) ---
   async function callAppsScriptDirect(url, options = {}) {
     const method = (options.method || 'GET').toUpperCase();
     const body = options.body ? JSON.parse(options.body) : {};
@@ -342,7 +394,6 @@
 
     if (tabName === 'records') {
       renderRecordsTable();
-      // Fresh sync when switching to view all users if > 5s since last sync
       if (Date.now() - state.lastSyncAt > MIN_VISIBILITY_REFRESH_GAP_MS) {
         loadRecords({ silent: true });
       }
@@ -365,7 +416,7 @@
       <div style="margin-top:6px;color:var(--green);font-weight:700;">并发保护：${escapeHtml(storage.concurrencyProtection || '写操作串行锁 + 冲突检测已启用')}</div>
       ${
         storage.sheetIdPreview
-          ? `<div style="margin-top:6px;font-family:var(--font-mono);font-size:0.82rem;">Sheet ID: ${escapeHtml(storage.sheetIdPreview)} · 工作表: ${escapeHtml(storage.sheetName)}</div>`
+          ? `<div style="margin-top:6px;font-family:var(--font-mono);font-size:0.82rem;">来源: ${escapeHtml(storage.sheetIdPreview)} · 工作表: ${escapeHtml(storage.sheetName)}</div>`
           : `<div style="margin-top:6px;font-family:var(--font-mono);font-size:0.82rem;">本地数据文件: ${escapeHtml(storage.storagePath || 'data/records.json')}</div>`
       }
     `;
@@ -455,8 +506,8 @@
         const isCurrent = a.username.toLowerCase() === current;
         const sourceTag =
           a.source === 'env'
-            ? `<span class="admin-source-tag">.env 内置</span>`
-            : `<span class="admin-source-tag">页面新增${a.createdBy ? ` · ${escapeHtml(a.createdBy)}` : ''}</span>`;
+            ? `<span class="admin-source-tag">内置</span>`
+            : `<span class="admin-source-tag">新增${a.createdBy ? ` · ${escapeHtml(a.createdBy)}` : ''}</span>`;
         const currentTag = isCurrent
           ? `<span class="admin-source-tag admin-source-current">当前登录</span>`
           : '';
@@ -522,7 +573,7 @@
     }
   }
 
-  // --- Dynamic Plan Detail Field (Cascading by 购买方案) ---
+  // --- Dynamic Plan Detail & Conditional Delivery Fields ---
   function renderPlanDetailControl(prefix, plan, currentValue = '') {
     const labelEl = $(`${prefix}-plan-detail-label`);
     const containerEl = $(`${prefix}-plan-detail-container`);
@@ -561,9 +612,26 @@
     `;
   }
 
+  function syncDeliveryExtraVisibility(prefix, deliveredValue) {
+    const extraBox = $(`${prefix}-delivery-extra`);
+    if (!extraBox) return;
+    const isDelivered = deliveredValue === '是';
+    extraBox.classList.toggle('hidden', !isDelivered);
+
+    if (isDelivered) {
+      const form = prefix === 'reg' ? $('register-form') : $('edit-form');
+      const checkedStatus = form.querySelector('input[name="accountStatus"]:checked');
+      if (!checkedStatus) {
+        const onRadio = form.querySelector('input[name="accountStatus"][value="ON"]');
+        if (onRadio) onRadio.checked = true;
+      }
+    }
+  }
+
   // --- Form Extraction & Client Validation ---
   function readFormValues(formEl) {
     const fd = new FormData(formEl);
+    const delivered = String(fd.get('delivered') ?? '').trim();
     return {
       name: String(fd.get('name') ?? '').trim(),
       wechat: String(fd.get('wechat') ?? '').trim(),
@@ -573,8 +641,12 @@
       price: String(fd.get('price') ?? '').trim(),
       currency: String(fd.get('currency') ?? '').trim().toUpperCase(),
       paid: String(fd.get('paid') ?? '').trim(),
-      delivered: String(fd.get('delivered') ?? '').trim(),
+      delivered,
+      deliveryEmail: delivered === '是' ? String(fd.get('deliveryEmail') ?? '').trim() : '',
+      accountStatus:
+        delivered === '是' ? String(fd.get('accountStatus') ?? '').trim().toUpperCase() : '',
       startDate: String(fd.get('startDate') ?? '').trim(),
+      nextRenewalDate: String(fd.get('nextRenewalDate') ?? '').trim(),
     };
   }
 
@@ -610,10 +682,25 @@
     if (!['是', '否'].includes(values.delivered)) {
       errors.delivered = '请选择是否交付';
     }
+    if (values.delivered === '是') {
+      if (!values.deliveryEmail) {
+        errors.deliveryEmail = '已交付时，请填写交付号邮箱';
+      } else if (!isValidEmail(values.deliveryEmail)) {
+        errors.deliveryEmail = '请输入有效的邮箱格式（如 user@gmail.com）';
+      }
+      if (!ALLOWED_ACCOUNT_STATUS.includes(values.accountStatus)) {
+        errors.accountStatus = '请选择账号状态（ON / OFF）';
+      }
+    }
     if (!values.startDate) {
       errors.startDate = '请填写方案开始时间（DD/MM/YYYY 或 0）';
     } else if (!isValidStartDate(values.startDate)) {
-      errors.startDate = '格式需为有效日期 DD/MM/YYYY（如 07/12/2026），不确定请填 0';
+      errors.startDate = '格式需为有效日期 DD/MM/YYYY（如 09/12/2026），不确定请填 0';
+    }
+    if (!values.nextRenewalDate) {
+      errors.nextRenewalDate = '请填写下次续费时间（DD/MM/YYYY 或 0）';
+    } else if (!isValidStartDate(values.nextRenewalDate)) {
+      errors.nextRenewalDate = '格式需为有效日期 DD/MM/YYYY（如 09/01/2027），不确定请填 0';
     }
     return errors;
   }
@@ -669,17 +756,32 @@
     delivEl.textContent = v.delivered === '是' ? '已交付' : '未交付';
     delivEl.className = `wax-stamp ${v.delivered === '是' ? 'stamp-delivered' : 'stamp-pending'}`;
 
-    $('preview-date').textContent = v.startDate === '0' ? '0（待定）' : v.startDate || '未填写';
+    const statusEl = $('preview-status');
+    const emailRow = $('preview-email-row');
+    if (v.delivered === '是') {
+      statusEl.classList.remove('hidden');
+      statusEl.textContent = `状态：${v.accountStatus || 'ON'}`;
+      statusEl.className = `wax-stamp ${v.accountStatus === 'OFF' ? 'stamp-pending' : 'stamp-paid'}`;
+      emailRow.classList.remove('hidden');
+      $('preview-email').textContent = v.deliveryEmail || '待填写';
+    } else {
+      statusEl.classList.add('hidden');
+      emailRow.classList.add('hidden');
+    }
 
-    let comment = '确认信息无误后，点击「提交登记」即可保存。';
+    $('preview-date').textContent = v.startDate === '0' ? '0（待定）' : v.startDate || '未填写';
+    $('preview-renewal').textContent =
+      v.nextRenewalDate === '0' ? '0（待定）' : v.nextRenewalDate || '未填写';
+
+    let comment = '核对无误后点击「提交登记」即可保存。';
     if (v.plan === 'TBD' && v.planDetail) {
       comment = `TBD 备注：${v.planDetail}`;
+    } else if (v.delivered === '是' && v.accountStatus === 'OFF') {
+      comment = '已交付账号当前为 OFF 状态。';
     } else if (v.paid === '是' && v.delivered === '否') {
       comment = '已支付但未交付，记得后续跟进交付。';
     } else if (v.paid === '是' && v.delivered === '是') {
-      comment = '已支付且已交付，记录完整。';
-    } else if (v.plan === 'TBD') {
-      comment = '方案暂定（TBD），确定后可随时在列表里修改。';
+      comment = '已支付并完成交付，记录清晰完整。';
     }
     $('preview-comment').textContent = comment;
   }
@@ -710,6 +812,16 @@
     }
   }
 
+  function resetRegisterForm(keepCurrency = 'CNY') {
+    const form = $('register-form');
+    form.reset();
+    $('reg-currency').value = keepCurrency || 'CNY';
+    renderPlanDetailControl('reg', 'Claude', 'Pro');
+    syncDeliveryExtraVisibility('reg', '否');
+    renderFormErrors(form, 'data-error-for', {});
+    updatePreviewSlip();
+  }
+
   async function handleRegisterSubmit(e) {
     e.preventDefault();
     const form = $('register-form');
@@ -735,11 +847,7 @@
       updateSyncTimestamp();
       renderKpisAndBadge();
       renderRecordsTable();
-      form.reset();
-      $('reg-currency').value = values.currency || 'CNY';
-      renderPlanDetailControl('reg', 'Claude', 'Pro');
-      renderFormErrors(form, 'data-error-for', {});
-      updatePreviewSlip();
+      resetRegisterForm(values.currency || 'CNY');
       showToast(data.message || '登记成功', 'success');
     } catch (err) {
       if (err.errors) {
@@ -764,7 +872,9 @@
     $('edit-phone').value = record.phone || '';
     $('edit-price').value = String(record.price ?? 0);
     $('edit-currency').value = record.currency || 'CNY';
+    $('edit-deliveryEmail').value = record.deliveryEmail || '';
     $('edit-startDate').value = record.startDate || '0';
+    $('edit-nextRenewalDate').value = record.nextRenewalDate || '0';
 
     const selectedPlan = ALLOWED_PLANS.includes(record.plan) ? record.plan : 'TBD';
     form.querySelectorAll('input[name="plan"]').forEach((r) => {
@@ -782,6 +892,15 @@
     form.querySelectorAll('input[name="delivered"]').forEach((r) => {
       r.checked = r.value === record.delivered;
     });
+
+    const acctVal = ALLOWED_ACCOUNT_STATUS.includes(record.accountStatus)
+      ? record.accountStatus
+      : 'ON';
+    form.querySelectorAll('input[name="accountStatus"]').forEach((r) => {
+      r.checked = r.value === acctVal;
+    });
+
+    syncDeliveryExtraVisibility('edit', record.delivered);
   }
 
   function openEditModal(recordId) {
@@ -824,7 +943,6 @@
       showToast(data.message || '修改已保存', 'success');
     } catch (err) {
       if (err.status === 409 && err.code === 'CONFLICT' && err.currentRecord) {
-        // Optimistic lock conflict: update local table copy & prompt user to load latest
         const latest = err.currentRecord;
         state.conflictLatestRecord = latest;
         const idx = state.records.findIndex((r) => r.id === latest.id);
@@ -889,7 +1007,20 @@
     }
   }
 
-  // --- KPIs, Sorting & Rendering (Desktop Table + Mobile Cards) ---
+  // --- KPIs, Upcoming Renewal Filter & Table/Cards Rendering ---
+  function syncRenewalFilterUI() {
+    const active = state.filters.upcomingRenewal;
+    const chip = $('filter-upcoming-renewal-btn');
+    const kpiCard = $('kpi-renewal-card');
+    if (chip) {
+      chip.classList.toggle('active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    }
+    if (kpiCard) {
+      kpiCard.classList.toggle('kpi-active', active);
+    }
+  }
+
   function renderKpisAndBadge() {
     const total = state.records.length;
     const paidCount = state.records.filter((r) => r.paid === '是').length;
@@ -897,34 +1028,39 @@
     const deliveredCount = state.records.filter((r) => r.delivered === '是').length;
     const undeliveredCount = total - deliveredCount;
     const paidUndelivered = state.records.filter((r) => r.paid === '是' && r.delivered === '否').length;
+    const upcomingCount = state.records.filter(isUpcomingRenewal).length;
 
     const claudeCount = state.records.filter((r) => r.plan === 'Claude').length;
     const geminiCount = state.records.filter((r) => r.plan === 'Gemini').length;
     const chatgptCount = state.records.filter((r) => r.plan === 'ChatGPT').length;
     const grokCount = state.records.filter((r) => r.plan === 'Grok').length;
     const tbdCount = state.records.filter((r) => r.plan === 'TBD').length;
-    const decidedCount = claudeCount + geminiCount + chatgptCount + grokCount;
 
     $('records-count-badge').textContent = String(total);
     $('mobile-records-count-badge').textContent = String(total);
     $('kpi-total').textContent = String(total);
+    $('kpi-tbd-sub').textContent =
+      `Claude ${claudeCount} · Gemini ${geminiCount} · GPT ${chatgptCount} · Grok ${grokCount}${tbdCount ? ` · TBD ${tbdCount}` : ''}`;
     $('kpi-paid').textContent = String(paidCount);
     $('kpi-unpaid-sub').textContent = `未支付 ${unpaidCount}`;
     $('kpi-delivered').textContent = String(deliveredCount);
     $('kpi-undelivered-sub').textContent = `未交付 ${undeliveredCount}`;
-    $('kpi-premium').textContent = `${decidedCount} / ${tbdCount}`;
-    $('kpi-tbd-sub').textContent =
-      `Claude ${claudeCount} · Gemini ${geminiCount} · GPT ${chatgptCount} · Grok ${grokCount} · TBD ${tbdCount}`;
+    $('kpi-renewal-count').textContent = String(upcomingCount);
+    $('filter-renewal-badge').textContent = String(upcomingCount);
+    $('kpi-renewal-sub').textContent =
+      upcomingCount > 0 ? '点击筛选 5 天内续费' : '未来 5 天暂无续费';
 
-    let summary = '支持按任意字段排序、修改或删除每条记录。';
+    let summary = '支持按任意字段排序、筛选即将续费账号，并随时修改或删除。';
     if (total === 0) {
-      summary = '目前还没有用户记录，点击下方开始登记。';
+      summary = '目前还没有用户记录，可以先登记第一位客户。';
+    } else if (upcomingCount > 0) {
+      summary = `🎩 好先生提醒：有 ${upcomingCount} 个账号将在 5 天内续费${paidUndelivered > 0 ? `，另有 ${paidUndelivered} 位已支付待交付` : ''}。`;
     } else if (paidUndelivered > 0) {
       summary = `当前有 ${paidUndelivered} 位已支付但未交付，${unpaidCount} 位未支付。`;
     } else if (unpaidCount > 0) {
-      summary = `当前有 ${unpaidCount} 位未支付，其余均已结清。`;
+      summary = `当前有 ${unpaidCount} 位未支付，未来 5 天暂无续费提醒。`;
     } else {
-      summary = '所有已登记用户均已支付并完成交付。';
+      summary = '所有客户状态清晰，未来 5 天暂无续费任务。';
     }
     $('ledger-humor-comment').textContent = summary;
   }
@@ -932,6 +1068,7 @@
   function getFilteredAndSortedRecords() {
     const q = state.filters.search.trim().toLowerCase();
     let list = state.records.filter((r) => {
+      if (state.filters.upcomingRenewal && !isUpcomingRenewal(r)) return false;
       if (state.filters.plan !== 'ALL' && r.plan !== state.filters.plan) return false;
       if (state.filters.paid !== 'ALL' && r.paid !== state.filters.paid) return false;
       if (state.filters.delivered !== 'ALL' && r.delivered !== state.filters.delivered) return false;
@@ -944,7 +1081,10 @@
           r.planDetail,
           r.currency,
           String(r.price),
+          r.deliveryEmail,
+          r.accountStatus,
           r.startDate,
+          r.nextRenewalDate,
           r.updatedBy,
         ]
           .join(' ')
@@ -958,6 +1098,9 @@
       const field = state.sortField;
       const mult = state.sortDir === 'asc' ? 1 : -1;
       list = [...list].sort((a, b) => compareByField(a, b, field) * mult);
+    } else if (state.filters.upcomingRenewal) {
+      // When viewing 即将续费 without explicit sort, default to soonest renewal first
+      list = [...list].sort((a, b) => compareByField(a, b, 'nextRenewalDate'));
     }
     return list;
   }
@@ -969,9 +1112,9 @@
     if (field === 'plan') {
       return (PLAN_RANK[a.plan] ?? -1) - (PLAN_RANK[b.plan] ?? -1);
     }
-    if (field === 'startDate') {
-      const ta = parseDateForSort(a.startDate);
-      const tb = parseDateForSort(b.startDate);
+    if (field === 'startDate' || field === 'nextRenewalDate') {
+      const ta = parseDateForSort(a[field]);
+      const tb = parseDateForSort(b[field]);
       if (ta === null && tb === null) return 0;
       if (ta === null) return 1;
       if (tb === null) return -1;
@@ -981,6 +1124,10 @@
       const va = a[field] === '是' ? 1 : 0;
       const vb = b[field] === '是' ? 1 : 0;
       return va - vb;
+    }
+    if (field === 'accountStatus') {
+      const rank = { ON: 2, OFF: 1, '': 0 };
+      return (rank[a.accountStatus || ''] ?? 0) - (rank[b.accountStatus || ''] ?? 0);
     }
     const sa = String(a[field] ?? '');
     const sb = String(b[field] ?? '');
@@ -1012,7 +1159,7 @@
 
     const indicator = $('table-sort-indicator');
     if (!state.sortField) {
-      indicator.textContent = '排序：默认';
+      indicator.textContent = state.filters.upcomingRenewal ? '排序：最近续费优先' : '排序：默认';
     } else {
       const dirLabel = state.sortDir === 'asc' ? '升序 ▲' : '降序 ▼';
       indicator.textContent = `排序：${FIELD_LABELS[state.sortField]}（${dirLabel}）`;
@@ -1020,6 +1167,7 @@
   }
 
   function renderRecordsTable() {
+    syncRenewalFilterUI();
     updateSortControlsUI();
     const list = getFilteredAndSortedRecords();
     const tbody = $('records-tbody');
@@ -1027,7 +1175,8 @@
     const emptyEl = $('records-empty');
     const tableEl = $('records-table');
 
-    $('table-showing-text').textContent = `显示 ${list.length} / ${state.records.length} 条记录`;
+    const renewalPrefix = state.filters.upcomingRenewal ? '【即将续费】' : '';
+    $('table-showing-text').textContent = `${renewalPrefix}显示 ${list.length} / ${state.records.length} 条记录`;
 
     if (list.length === 0) {
       tbody.innerHTML = '';
@@ -1035,6 +1184,12 @@
       tableEl.classList.add('hidden');
       mobileList.classList.add('hidden');
       emptyEl.classList.remove('hidden');
+      const descEl = $('empty-state-desc');
+      if (descEl) {
+        descEl.textContent = state.filters.upcomingRenewal
+          ? '未来 5 天内暂无需要续费的账号，点「重置」可查看全部用户。'
+          : '当前没有匹配的用户记录，可调整筛选或登记一位新用户。';
+      }
       return;
     }
 
@@ -1044,6 +1199,7 @@
 
     tbody.innerHTML = list
       .map((r) => {
+        const soon = isUpcomingRenewal(r);
         const wechatHtml = r.wechat
           ? `<span>${escapeHtml(r.wechat)}</span>`
           : `<span class="cell-muted">—</span>`;
@@ -1056,8 +1212,20 @@
             : `${escapeHtml(formatPrice(r.price))}`;
         const dateHtml =
           r.startDate === '0'
-            ? `<span class="cell-muted">0（待定）</span>`
+            ? `<span class="cell-muted">0</span>`
             : `<span class="cell-mono">${escapeHtml(r.startDate)}</span>`;
+        const renewalHtml =
+          !r.nextRenewalDate || r.nextRenewalDate === '0'
+            ? `<span class="cell-muted">0</span>`
+            : `<span class="cell-mono">${escapeHtml(r.nextRenewalDate)}</span>${renderRenewalBadgeHtml(r.nextRenewalDate)}`;
+        const emailHtml =
+          r.delivered === '是' && r.deliveryEmail
+            ? `<span class="cell-email" title="${escapeHtml(r.deliveryEmail)}">${escapeHtml(r.deliveryEmail)}</span>`
+            : `<span class="cell-muted">—</span>`;
+        const statusHtml =
+          r.delivered === '是' && r.accountStatus
+            ? `<span class="acct-badge ${r.accountStatus === 'ON' ? 'acct-on' : 'acct-off'}">${r.accountStatus === 'ON' ? '● ON' : '○ OFF'}</span>`
+            : `<span class="cell-muted">—</span>`;
         const operatorHtml = r.updatedBy
           ? `<span class="cell-muted">${escapeHtml(r.updatedBy)}</span>`
           : `<span class="cell-muted">—</span>`;
@@ -1066,7 +1234,7 @@
           : `<span class="cell-muted">—</span>`;
 
         return `
-          <tr data-record-id="${escapeHtml(r.id)}">
+          <tr data-record-id="${escapeHtml(r.id)}" class="${soon ? 'row-renewal-soon' : ''}">
             <td class="cell-name">${escapeHtml(r.name)}</td>
             <td>${wechatHtml}</td>
             <td>${phoneHtml}</td>
@@ -1084,7 +1252,10 @@
                 ${r.delivered === '是' ? '是' : '否'}
               </span>
             </td>
+            <td>${emailHtml}</td>
+            <td>${statusHtml}</td>
             <td>${dateHtml}</td>
+            <td>${renewalHtml}</td>
             <td>${operatorHtml}</td>
             <td>
               <div class="row-actions">
@@ -1103,11 +1274,16 @@
 
     mobileList.innerHTML = list
       .map((r) => {
+        const soon = isUpcomingRenewal(r);
         const priceText =
           Number(r.price) === 0
             ? `${escapeHtml(r.currency)} 0（待定）`
             : `${escapeHtml(r.currency)} ${escapeHtml(formatPrice(r.price))}`;
         const dateText = r.startDate === '0' ? '0（待定）' : escapeHtml(r.startDate);
+        const renewalText =
+          !r.nextRenewalDate || r.nextRenewalDate === '0'
+            ? '0（待定）'
+            : `${escapeHtml(r.nextRenewalDate)}${renderRenewalBadgeHtml(r.nextRenewalDate)}`;
         const operatorText = r.updatedBy ? escapeHtml(r.updatedBy) : '—';
         const wechatHtml = r.wechat
           ? `<button type="button" class="mc-copy-btn" data-copy-text="${escapeHtml(r.wechat)}" data-copy-label="微信号"><span>${escapeHtml(r.wechat)}</span><span class="mc-copy-hint">复制</span></button>`
@@ -1115,10 +1291,26 @@
         const phoneHtml = r.phone
           ? `<a class="mc-link cell-mono" href="tel:${escapeHtml(r.phone.replace(/\s+/g, ''))}">${escapeHtml(r.phone)}</a>`
           : `<span class="cell-muted">未填</span>`;
-
         const planDetailTopHtml =
           r.plan !== 'TBD' && r.planDetail
             ? `<span class="plan-detail-tag">${escapeHtml(r.planDetail)}</span>`
+            : '';
+        const acctBadgeHtml =
+          r.delivered === '是' && r.accountStatus
+            ? `<span class="acct-badge ${r.accountStatus === 'ON' ? 'acct-on' : 'acct-off'}">${r.accountStatus === 'ON' ? '● ON' : '○ OFF'}</span>`
+            : '';
+        const deliveryEmailRowHtml =
+          r.delivered === '是' && r.deliveryEmail
+            ? `
+              <div class="mc-meta-item mc-meta-item-full">
+                <span class="mc-meta-label">交付号邮箱</span>
+                <span class="mc-meta-val">
+                  <button type="button" class="mc-copy-btn cell-mono" data-copy-text="${escapeHtml(r.deliveryEmail)}" data-copy-label="交付号邮箱">
+                    <span>${escapeHtml(r.deliveryEmail)}</span><span class="mc-copy-hint">复制</span>
+                  </button>
+                </span>
+              </div>
+            `
             : '';
         const tbdCommentRowHtml =
           r.plan === 'TBD' && r.planDetail
@@ -1131,7 +1323,7 @@
             : '';
 
         return `
-          <article class="record-mobile-card" data-record-id="${escapeHtml(r.id)}">
+          <article class="record-mobile-card ${soon ? 'card-renewal-soon' : ''}" data-record-id="${escapeHtml(r.id)}">
             <div class="mc-top">
               <div class="mc-name">${escapeHtml(r.name)}</div>
               <div class="mc-plan-group">
@@ -1145,11 +1337,21 @@
               <div class="mc-badges">
                 <span class="yn-badge ${r.paid === '是' ? 'yn-yes' : 'yn-no'}">支付：${r.paid === '是' ? '是' : '否'}</span>
                 <span class="yn-badge ${r.delivered === '是' ? 'yn-yes' : 'yn-no'}">交付：${r.delivered === '是' ? '是' : '否'}</span>
+                ${acctBadgeHtml}
               </div>
             </div>
 
             <div class="mc-meta-grid">
+              ${deliveryEmailRowHtml}
               ${tbdCommentRowHtml}
+              <div class="mc-meta-item">
+                <span class="mc-meta-label">方案开始时间</span>
+                <span class="mc-meta-val cell-mono">${dateText}</span>
+              </div>
+              <div class="mc-meta-item">
+                <span class="mc-meta-label">下次续费时间</span>
+                <span class="mc-meta-val cell-mono">${renewalText}</span>
+              </div>
               <div class="mc-meta-item">
                 <span class="mc-meta-label">微信号</span>
                 <span class="mc-meta-val">${wechatHtml}</span>
@@ -1158,11 +1360,7 @@
                 <span class="mc-meta-label">电话</span>
                 <span class="mc-meta-val">${phoneHtml}</span>
               </div>
-              <div class="mc-meta-item">
-                <span class="mc-meta-label">方案开始时间</span>
-                <span class="mc-meta-val cell-mono">${dateText}</span>
-              </div>
-              <div class="mc-meta-item">
+              <div class="mc-meta-item mc-meta-item-full">
                 <span class="mc-meta-label">最后操作人</span>
                 <span class="mc-meta-val">${operatorText}</span>
               </div>
@@ -1187,6 +1385,11 @@
     $('quip-bubble').textContent = GOODSIR_QUIPS[state.quipIndex];
   }
 
+  function toggleUpcomingRenewalFilter() {
+    state.filters.upcomingRenewal = !state.filters.upcomingRenewal;
+    renderRecordsTable();
+  }
+
   // --- Event Wiring ---
   function bindEvents() {
     $('login-form').addEventListener('submit', handleLoginSubmit);
@@ -1196,7 +1399,6 @@
     });
     $('logout-btn').addEventListener('click', handleLogout);
 
-    // Admin management modal
     $('admins-manage-btn').addEventListener('click', openAdminsModal);
     $('add-admin-form').addEventListener('submit', handleAddAdminSubmit);
     $('admins-list').addEventListener('click', (e) => {
@@ -1205,7 +1407,6 @@
       handleRemoveAdmin(delBtn.dataset.deleteAdmin);
     });
 
-    // Reload latest data on edit conflict
     $('reload-conflict-record-btn').addEventListener('click', () => {
       if (state.conflictLatestRecord) {
         populateEditForm(state.conflictLatestRecord);
@@ -1213,7 +1414,6 @@
       }
     });
 
-    // Auto-refresh when returning to the browser tab / phone screen
     document.addEventListener('visibilitychange', () => {
       if (
         document.visibilityState === 'visible' &&
@@ -1247,25 +1447,27 @@
       forceUpdateBtn.addEventListener('click', forceClearCacheAndReload);
     }
 
+    // Register form cascading controls
     const regForm = $('register-form');
     renderPlanDetailControl('reg', 'Claude', 'Pro');
+    syncDeliveryExtraVisibility('reg', '否');
     regForm.addEventListener('submit', handleRegisterSubmit);
     regForm.addEventListener('input', updatePreviewSlip);
     regForm.addEventListener('change', (e) => {
       if (e.target && e.target.name === 'plan') {
         renderPlanDetailControl('reg', e.target.value, '');
       }
+      if (e.target && e.target.name === 'delivered') {
+        syncDeliveryExtraVisibility('reg', e.target.value);
+      }
       updatePreviewSlip();
     });
     $('reset-register-btn').addEventListener('click', () => {
-      regForm.reset();
-      $('reg-currency').value = 'CNY';
-      renderPlanDetailControl('reg', 'Claude', 'Pro');
-      renderFormErrors(regForm, 'data-error-for', {});
-      updatePreviewSlip();
+      resetRegisterForm('CNY');
       showToast('表单已清空', 'info');
     });
 
+    // Global helper buttons (set 0, set today, +1 month, currency pill, copy, close modal)
     document.addEventListener('click', (e) => {
       const setTargetBtn = e.target.closest('[data-set-target]');
       if (setTargetBtn) {
@@ -1283,6 +1485,17 @@
         if (input) {
           input.value = getTodayDDMMYYYY();
           input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        return;
+      }
+
+      const plusMonthBtn = e.target.closest('[data-plus-month-for]');
+      if (plusMonthBtn) {
+        const targetInput = $(plusMonthBtn.dataset.plusMonthFor);
+        const baseInput = $(plusMonthBtn.dataset.baseDate);
+        if (targetInput) {
+          targetInput.value = addOneMonthFromDDMMYYYY(baseInput ? baseInput.value : '');
+          targetInput.dispatchEvent(new Event('input', { bubbles: true }));
         }
         return;
       }
@@ -1320,6 +1533,7 @@
       }
     });
 
+    // Sorting
     document.querySelectorAll('.sort-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const field = btn.dataset.sortField;
@@ -1345,6 +1559,10 @@
       renderRecordsTable();
     });
 
+    // Filters & Upcoming Renewal Toggle
+    $('filter-upcoming-renewal-btn').addEventListener('click', toggleUpcomingRenewalFilter);
+    $('kpi-renewal-card').addEventListener('click', toggleUpcomingRenewalFilter);
+
     $('search-input').addEventListener('input', (e) => {
       state.filters.search = e.target.value;
       renderRecordsTable();
@@ -1362,7 +1580,13 @@
       renderRecordsTable();
     });
     $('clear-filters-btn').addEventListener('click', () => {
-      state.filters = { search: '', plan: 'ALL', paid: 'ALL', delivered: 'ALL' };
+      state.filters = {
+        search: '',
+        plan: 'ALL',
+        paid: 'ALL',
+        delivered: 'ALL',
+        upcomingRenewal: false,
+      };
       state.sortField = null;
       state.sortDir = 'asc';
       $('search-input').value = '';
@@ -1373,6 +1597,7 @@
       showToast('已重置筛选和排序', 'info');
     });
 
+    // Edit & Delete
     const handleRecordActionClick = (e) => {
       const btn = e.target.closest('button[data-action]');
       if (!btn) return;
@@ -1386,6 +1611,9 @@
     $('edit-form').addEventListener('change', (e) => {
       if (e.target && e.target.name === 'plan') {
         renderPlanDetailControl('edit', e.target.value, '');
+      }
+      if (e.target && e.target.name === 'delivered') {
+        syncDeliveryExtraVisibility('edit', e.target.value);
       }
     });
     $('edit-form').addEventListener('submit', handleEditSubmit);
@@ -1404,7 +1632,7 @@
         await Promise.all(regs.map((r) => r.unregister()));
       }
     } catch {
-      // ignore cleanup errors and reload anyway
+      // ignore
     }
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.set('refresh', String(Date.now()));

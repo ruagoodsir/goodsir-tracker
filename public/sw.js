@@ -1,11 +1,11 @@
-const CACHE_NAME = 'goodsir-tracker-v8';
+const CACHE_NAME = 'goodsir-tracker-v9';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
-  './css/style.css?v=8',
-  './js/config.js?v=8',
-  './js/app.js?v=8',
+  './css/style.css?v=9',
+  './js/config.js?v=9',
+  './js/app.js?v=9',
   './assets/goodsir-portrait.jpg',
   './assets/goodsir-desk.jpg',
 ];
@@ -47,12 +47,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Never intercept API calls or Google Apps Script endpoints
   if (url.pathname.startsWith('/api/') || url.hostname.includes('script.google.com')) {
     return;
   }
-
-  // Only handle same-origin static assets
   if (url.origin !== self.location.origin) {
     return;
   }
@@ -64,7 +61,6 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('.js') ||
     url.pathname.endsWith('.css');
 
-  // Always bypass HTTP cache for HTML/JS/CSS when online so updates appear immediately
   event.respondWith(
     fetch(req, { cache: isHtmlOrCode ? 'no-store' : 'default' })
       .then((res) => {
