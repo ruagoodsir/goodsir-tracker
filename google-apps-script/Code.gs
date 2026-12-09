@@ -1,10 +1,10 @@
 /**
- * GoodSir Tracker — Google Apps Script Serverless Backend (v2)
+ * GoodSir Tracker — Google Apps Script Serverless Backend (v3)
  * 支持：
  * 1. GitHub Pages / 手机 PWA App 直连（内置管理员登录 + HMAC-SHA256 签名 Token，前端零密码）
  * 2. Node.js 服务端直连（兼容 API_SECRET 模式）
  * 3. LockService.getScriptLock() 服务端写操作排队锁 + 乐观锁冲突检测（409）
- * 4. 自动创建 GoodSirRecords（13 列）与 GoodSirAdmins（4 列）两个工作表
+ * 4. 14 列 GoodSirRecords（购买方案 + 具体计划联动）与 GoodSirAdmins（4 列）工作表，旧表自动无损迁移插入「具体计划」列
  */
 
 // ==================== 配置区（仅保存在你的私人 Google Sheet 内） ====================
@@ -31,7 +31,15 @@ const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const RECORDS_SHEET_NAME = 'GoodSirRecords';
 const ADMINS_SHEET_NAME = 'GoodSirAdmins';
 
-const ALLOWED_PLANS = ['Pro', 'Max', 'Ultra', 'TBD'];
+const PLAN_OPTIONS_MAP = {
+  Claude: ['Pro', 'Max', 'Ultra'],
+  Gemini: ['Pro', 'Ultra 5X', 'Ultra 20X'],
+  ChatGPT: ['Plus', 'Pro 100', 'Pro 200', 'Pro 500'],
+  Grok: ['Premium', 'Super', 'Ultra'],
+  TBD: [],
+};
+
+const ALLOWED_PLANS = ['Claude', 'Gemini', 'ChatGPT', 'Grok', 'TBD'];
 const ALLOWED_YES_NO = ['是', '否'];
 
 const RECORD_HEADERS = [
@@ -40,6 +48,7 @@ const RECORD_HEADERS = [
   '微信号',
   '电话',
   '购买方案',
+  '具体计划',
   '方案价格',
   '币种',
   '是否支付',
@@ -57,7 +66,7 @@ const ADMIN_HEADERS = ['用户名', '密码哈希', '添加人', '创建时间']
 function doGet() {
   return jsonResponse({
     ok: true,
-    service: 'GoodSir Tracker Apps Script v2',
+    service: 'GoodSir Tracker Apps Script v3',
     message: '服务正常运行中，请通过 GoodSir Tracker 打开。',
   });
 }
@@ -121,7 +130,7 @@ function doPost(e) {
     }
 
     if (action === 'ping') {
-      ensureSheet(RECORDS_SHEET_NAME, RECORD_HEADERS);
+      ensureRecordsSheet();
       return jsonResponse({ ok: true, sheetName: RECORDS_SHEET_NAME, storage: getStorageMeta() });
     }
 
@@ -167,6 +176,7 @@ function doPost(e) {
           wechat: validated.data.wechat,
           phone: validated.data.phone,
           plan: validated.data.plan,
+          planDetail: validated.data.planDetail,
           price: validated.data.price,
           currency: validated.data.currency,
           paid: validated.data.paid,
@@ -480,7 +490,22 @@ function validateRecordInput(payload) {
 
   const plan = String(payload && payload.plan !== undefined ? payload.plan : '').trim();
   if (ALLOWED_PLANS.indexOf(plan) === -1) {
-    errors.plan = '购买方案请四选一：Pro / Max / Ultra / TBD';
+    errors.plan = '购买方案请五选一：Claude / Gemini / ChatGPT / Grok / TBD';
+  }
+
+  let planDetail = String(
+    payload && payload.planDetail !== undefined ? payload.planDetail : ''
+  ).trim();
+  if (plan === 'Grok' && planDetail === 'Preimum') {
+    planDetail = 'Premium';
+  }
+  if (ALLOWED_PLANS.indexOf(plan) !== -1) {
+    const allowedDetails = PLAN_OPTIONS_MAP[plan] || [];
+    if (plan === 'TBD') {
+      if (planDetail.length > 300) errors.planDetail = 'TBD 备注最多 300 个字符';
+    } else if (allowedDetails.indexOf(planDetail) === -1) {
+      errors.planDetail = '请选择 ' + plan + ' 的具体计划（' + allowedDetails.join(' / ') + '）';
+    }
   }
 
   let price = 0;
@@ -526,6 +551,7 @@ function validateRecordInput(payload) {
       wechat: wechat,
       phone: phone,
       plan: plan,
+      planDetail: planDetail,
       price: price,
       currency: currency,
       paid: paid,
@@ -541,7 +567,42 @@ function generateRecordId() {
   return 'GS-' + stamp + '-' + rand;
 }
 
-// ==================== 表格读写 ====================
+// ==================== 表格读写与自动迁移 ====================
+
+function styleHeaderRow(sheet, headers) {
+  const headerRange = sheet.getRange(1, 1, 1, headers.length);
+  headerRange.setValues([headers]);
+  headerRange.setFontWeight('bold');
+  headerRange.setBackground('#153B2E');
+  headerRange.setFontColor('#FFFDF8');
+  sheet.setFrozenRows(1);
+}
+
+function ensureRecordsSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(RECORDS_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(RECORDS_SHEET_NAME);
+  }
+  const lastCol = RECORD_HEADERS.length;
+  const firstRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+
+  // 自动无损迁移旧 13 列表结构：如果在第 6 列（F1）检测到「方案价格」，在其左侧插入「具体计划」列
+  if (String(firstRow[0] || '') === 'ID' && String(firstRow[5] || '') === '方案价格') {
+    sheet.insertColumnAfter(5);
+    styleHeaderRow(sheet, RECORD_HEADERS);
+    return sheet;
+  }
+
+  if (
+    String(firstRow[0] || '') !== RECORD_HEADERS[0] ||
+    String(firstRow[5] || '') !== RECORD_HEADERS[5] ||
+    String(firstRow[lastCol - 1] || '') !== RECORD_HEADERS[lastCol - 1]
+  ) {
+    styleHeaderRow(sheet, RECORD_HEADERS);
+  }
+  return sheet;
+}
 
 function ensureSheet(name, headers) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -555,12 +616,7 @@ function ensureSheet(name, headers) {
     String(firstRow[0] || '') !== headers[0] ||
     String(firstRow[lastCol - 1] || '') !== headers[lastCol - 1]
   ) {
-    const headerRange = sheet.getRange(1, 1, 1, lastCol);
-    headerRange.setValues([headers]);
-    headerRange.setFontWeight('bold');
-    headerRange.setBackground('#153B2E');
-    headerRange.setFontColor('#FFFDF8');
-    sheet.setFrozenRows(1);
+    styleHeaderRow(sheet, headers);
   }
   return sheet;
 }
@@ -577,21 +633,22 @@ function formatCellAsText(value) {
 }
 
 function rowToRecord(row) {
-  const priceNum = Number(row[5]);
+  const priceNum = Number(row[6]);
   return {
     id: formatCellAsText(row[0]).trim(),
     name: formatCellAsText(row[1]),
     wechat: formatCellAsText(row[2]),
     phone: formatCellAsText(row[3]),
     plan: formatCellAsText(row[4]) || 'TBD',
+    planDetail: formatCellAsText(row[5]),
     price: isFinite(priceNum) ? priceNum : 0,
-    currency: formatCellAsText(row[6]) || 'CNY',
-    paid: formatCellAsText(row[7]) || '否',
-    delivered: formatCellAsText(row[8]) || '否',
-    startDate: formatCellAsText(row[9]) || '0',
-    createdAt: formatCellAsText(row[10]),
-    updatedAt: formatCellAsText(row[11]),
-    updatedBy: formatCellAsText(row[12]),
+    currency: formatCellAsText(row[7]) || 'CNY',
+    paid: formatCellAsText(row[8]) || '否',
+    delivered: formatCellAsText(row[9]) || '否',
+    startDate: formatCellAsText(row[10]) || '0',
+    createdAt: formatCellAsText(row[11]),
+    updatedAt: formatCellAsText(row[12]),
+    updatedBy: formatCellAsText(row[13]),
   };
 }
 
@@ -602,6 +659,7 @@ function recordToRow(r) {
     String(r.wechat || ''),
     String(r.phone || ''),
     String(r.plan || 'TBD'),
+    String(r.planDetail || ''),
     Number(r.price) || 0,
     String(r.currency || 'CNY'),
     String(r.paid || '否'),
@@ -615,13 +673,13 @@ function recordToRow(r) {
 
 function writeRecordRow(sheet, rowIndex, record) {
   const range = sheet.getRange(rowIndex, 1, 1, RECORD_HEADERS.length);
-  const formats = [['@', '@', '@', '@', '@', '0.##', '@', '@', '@', '@', '@', '@', '@']];
+  const formats = [['@', '@', '@', '@', '@', '@', '0.##', '@', '@', '@', '@', '@', '@', '@']];
   range.setNumberFormats(formats);
   range.setValues([recordToRow(record)]);
 }
 
 function listRecords() {
-  const sheet = ensureSheet(RECORDS_SHEET_NAME, RECORD_HEADERS);
+  const sheet = ensureRecordsSheet();
   const lastRow = sheet.getLastRow();
   if (lastRow <= 1) return [];
   const rows = sheet.getRange(2, 1, lastRow - 1, RECORD_HEADERS.length).getValues();
@@ -635,14 +693,14 @@ function listRecords() {
 }
 
 function createRecordRow(record) {
-  const sheet = ensureSheet(RECORDS_SHEET_NAME, RECORD_HEADERS);
+  const sheet = ensureRecordsSheet();
   const nextRow = Math.max(sheet.getLastRow() + 1, 2);
   writeRecordRow(sheet, nextRow, record);
   return record;
 }
 
 function updateRecord(id, data, expectedUpdatedAt, actor) {
-  const sheet = ensureSheet(RECORDS_SHEET_NAME, RECORD_HEADERS);
+  const sheet = ensureRecordsSheet();
   const lastRow = sheet.getLastRow();
   if (lastRow <= 1) {
     return { ok: false, status: 404, message: '未找到该条记录。' };
@@ -679,6 +737,7 @@ function updateRecord(id, data, expectedUpdatedAt, actor) {
     wechat: data.wechat,
     phone: data.phone,
     plan: data.plan,
+    planDetail: data.planDetail,
     price: Number(data.price) || 0,
     currency: data.currency,
     paid: data.paid,
@@ -694,7 +753,7 @@ function updateRecord(id, data, expectedUpdatedAt, actor) {
 }
 
 function deleteRecord(id) {
-  const sheet = ensureSheet(RECORDS_SHEET_NAME, RECORD_HEADERS);
+  const sheet = ensureRecordsSheet();
   const lastRow = sheet.getLastRow();
   if (lastRow <= 1) return false;
   const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();

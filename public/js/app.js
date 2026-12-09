@@ -7,11 +7,22 @@
     '多人同时协作会自动同步，修改冲突会主动提醒。',
   ];
 
+  const PLAN_OPTIONS_MAP = {
+    Claude: ['Pro', 'Max', 'Ultra'],
+    Gemini: ['Pro', 'Ultra 5X', 'Ultra 20X'],
+    ChatGPT: ['Plus', 'Pro 100', 'Pro 200', 'Pro 500'],
+    Grok: ['Premium', 'Super', 'Ultra'],
+    TBD: [],
+  };
+
+  const ALLOWED_PLANS = Object.keys(PLAN_OPTIONS_MAP);
+
   const FIELD_LABELS = {
     name: 'Name/称号',
     wechat: '微信号',
     phone: '电话',
     plan: '购买方案',
+    planDetail: '具体计划',
     price: '方案价格',
     currency: '币种',
     paid: '是否支付',
@@ -20,7 +31,7 @@
     updatedBy: '操作人',
   };
 
-  const PLAN_RANK = { TBD: 0, Pro: 1, Max: 2, Ultra: 3 };
+  const PLAN_RANK = { TBD: 0, Grok: 1, ChatGPT: 2, Gemini: 3, Claude: 4 };
   const AUTO_REFRESH_INTERVAL_MS = 30000;
   const MIN_VISIBILITY_REFRESH_GAP_MS = 5000;
   const TOKEN_STORAGE_KEY = 'goodsir_auth_token';
@@ -511,6 +522,45 @@
     }
   }
 
+  // --- Dynamic Plan Detail Field (Cascading by 购买方案) ---
+  function renderPlanDetailControl(prefix, plan, currentValue = '') {
+    const labelEl = $(`${prefix}-plan-detail-label`);
+    const containerEl = $(`${prefix}-plan-detail-container`);
+    if (!labelEl || !containerEl) return;
+
+    const options = PLAN_OPTIONS_MAP[plan] || [];
+    if (plan === 'TBD') {
+      labelEl.innerHTML = '具体计划 / 备注（Comment） <span class="opt-badge">选填</span>';
+      containerEl.innerHTML = `
+        <textarea
+          id="${prefix}-planDetail"
+          name="planDetail"
+          maxlength="300"
+          placeholder="请输入待定方案说明或备注（如客户需求、意向等）"
+        >${escapeHtml(currentValue)}</textarea>
+      `;
+      return;
+    }
+
+    labelEl.innerHTML = `具体计划（${escapeHtml(plan)}） <span class="req-badge">必填</span>`;
+    const normalizedVal = plan === 'Grok' && currentValue === 'Preimum' ? 'Premium' : currentValue;
+    const chosen = options.includes(normalizedVal) ? normalizedVal : options[0] || '';
+    containerEl.innerHTML = `
+      <div class="detail-selector" role="radiogroup" aria-label="${escapeHtml(plan)} 具体计划">
+        ${options
+          .map(
+            (opt) => `
+          <label class="detail-chip">
+            <input type="radio" name="planDetail" value="${escapeHtml(opt)}" ${opt === chosen ? 'checked' : ''} />
+            <span>${escapeHtml(opt)}</span>
+          </label>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
   // --- Form Extraction & Client Validation ---
   function readFormValues(formEl) {
     const fd = new FormData(formEl);
@@ -519,6 +569,7 @@
       wechat: String(fd.get('wechat') ?? '').trim(),
       phone: String(fd.get('phone') ?? '').trim(),
       plan: String(fd.get('plan') ?? '').trim(),
+      planDetail: String(fd.get('planDetail') ?? '').trim(),
       price: String(fd.get('price') ?? '').trim(),
       currency: String(fd.get('currency') ?? '').trim().toUpperCase(),
       paid: String(fd.get('paid') ?? '').trim(),
@@ -530,8 +581,17 @@
   function validateClientPayload(values) {
     const errors = {};
     if (!values.name) errors.name = '请填写 Name/称号';
-    if (!['Pro', 'Max', 'Ultra', 'TBD'].includes(values.plan)) {
-      errors.plan = '请选择购买方案（Pro / Max / Ultra / TBD）';
+    if (!ALLOWED_PLANS.includes(values.plan)) {
+      errors.plan = '购买方案请五选一：Claude / Gemini / ChatGPT / Grok / TBD';
+    } else {
+      const allowedDetails = PLAN_OPTIONS_MAP[values.plan] || [];
+      if (values.plan === 'TBD') {
+        if (values.planDetail.length > 300) {
+          errors.planDetail = 'TBD 备注最多 300 个字符';
+        }
+      } else if (!allowedDetails.includes(values.planDetail)) {
+        errors.planDetail = `请选择 ${values.plan} 的具体计划（${allowedDetails.join(' / ')}）`;
+      }
     }
     if (values.price === '') {
       errors.price = '请填写方案价格（不确定先填 0）';
@@ -564,7 +624,7 @@
       const field = span.getAttribute(errorAttr);
       span.textContent = errors[field] || '';
     });
-    formEl.querySelectorAll('input').forEach((input) => {
+    formEl.querySelectorAll('input, textarea').forEach((input) => {
       if (input.name && errors[input.name]) {
         input.classList.add('input-invalid');
         if (!firstInvalidInput && input.type !== 'radio' && input.type !== 'hidden') {
@@ -585,7 +645,13 @@
     if (!form) return;
     const v = readFormValues(form);
     $('preview-name').textContent = v.name || '未填写';
-    $('preview-plan').textContent = v.plan || 'Pro';
+    const planLabel =
+      v.plan === 'TBD'
+        ? 'TBD'
+        : v.planDetail
+          ? `${v.plan} · ${v.planDetail}`
+          : v.plan || 'Claude';
+    $('preview-plan').textContent = planLabel;
 
     const wechatTxt = v.wechat ? `微信：${v.wechat}` : '微信：—';
     const phoneTxt = v.phone ? `电话：${v.phone}` : '电话：—';
@@ -606,7 +672,9 @@
     $('preview-date').textContent = v.startDate === '0' ? '0（待定）' : v.startDate || '未填写';
 
     let comment = '确认信息无误后，点击「提交登记」即可保存。';
-    if (v.paid === '是' && v.delivered === '否') {
+    if (v.plan === 'TBD' && v.planDetail) {
+      comment = `TBD 备注：${v.planDetail}`;
+    } else if (v.paid === '是' && v.delivered === '否') {
       comment = '已支付但未交付，记得后续跟进交付。';
     } else if (v.paid === '是' && v.delivered === '是') {
       comment = '已支付且已交付，记录完整。';
@@ -669,6 +737,7 @@
       renderRecordsTable();
       form.reset();
       $('reg-currency').value = values.currency || 'CNY';
+      renderPlanDetailControl('reg', 'Claude', 'Pro');
       renderFormErrors(form, 'data-error-for', {});
       updatePreviewSlip();
       showToast(data.message || '登记成功', 'success');
@@ -697,9 +766,16 @@
     $('edit-currency').value = record.currency || 'CNY';
     $('edit-startDate').value = record.startDate || '0';
 
+    const selectedPlan = ALLOWED_PLANS.includes(record.plan) ? record.plan : 'TBD';
     form.querySelectorAll('input[name="plan"]').forEach((r) => {
-      r.checked = r.value === record.plan;
+      r.checked = r.value === selectedPlan;
     });
+    const fallbackComment =
+      !ALLOWED_PLANS.includes(record.plan) && record.plan
+        ? [record.plan, record.planDetail].filter(Boolean).join(' - ')
+        : record.planDetail || '';
+    renderPlanDetailControl('edit', selectedPlan, fallbackComment);
+
     form.querySelectorAll('input[name="paid"]').forEach((r) => {
       r.checked = r.value === record.paid;
     });
@@ -822,10 +898,12 @@
     const undeliveredCount = total - deliveredCount;
     const paidUndelivered = state.records.filter((r) => r.paid === '是' && r.delivered === '否').length;
 
-    const proCount = state.records.filter((r) => r.plan === 'Pro').length;
-    const maxCount = state.records.filter((r) => r.plan === 'Max').length;
-    const ultraCount = state.records.filter((r) => r.plan === 'Ultra').length;
+    const claudeCount = state.records.filter((r) => r.plan === 'Claude').length;
+    const geminiCount = state.records.filter((r) => r.plan === 'Gemini').length;
+    const chatgptCount = state.records.filter((r) => r.plan === 'ChatGPT').length;
+    const grokCount = state.records.filter((r) => r.plan === 'Grok').length;
     const tbdCount = state.records.filter((r) => r.plan === 'TBD').length;
+    const decidedCount = claudeCount + geminiCount + chatgptCount + grokCount;
 
     $('records-count-badge').textContent = String(total);
     $('mobile-records-count-badge').textContent = String(total);
@@ -834,8 +912,9 @@
     $('kpi-unpaid-sub').textContent = `未支付 ${unpaidCount}`;
     $('kpi-delivered').textContent = String(deliveredCount);
     $('kpi-undelivered-sub').textContent = `未交付 ${undeliveredCount}`;
-    $('kpi-premium').textContent = `${proCount + maxCount + ultraCount} / ${tbdCount}`;
-    $('kpi-tbd-sub').textContent = `Pro ${proCount} · Max ${maxCount} · Ultra ${ultraCount} · TBD ${tbdCount}`;
+    $('kpi-premium').textContent = `${decidedCount} / ${tbdCount}`;
+    $('kpi-tbd-sub').textContent =
+      `Claude ${claudeCount} · Gemini ${geminiCount} · GPT ${chatgptCount} · Grok ${grokCount} · TBD ${tbdCount}`;
 
     let summary = '支持按任意字段排序、修改或删除每条记录。';
     if (total === 0) {
@@ -862,6 +941,7 @@
           r.wechat,
           r.phone,
           r.plan,
+          r.planDetail,
           r.currency,
           String(r.price),
           r.startDate,
@@ -981,6 +1061,9 @@
         const operatorHtml = r.updatedBy
           ? `<span class="cell-muted">${escapeHtml(r.updatedBy)}</span>`
           : `<span class="cell-muted">—</span>`;
+        const planDetailHtml = r.planDetail
+          ? `<span class="plan-detail-tag" title="${escapeHtml(r.planDetail)}">${escapeHtml(r.planDetail)}</span>`
+          : `<span class="cell-muted">—</span>`;
 
         return `
           <tr data-record-id="${escapeHtml(r.id)}">
@@ -988,6 +1071,7 @@
             <td>${wechatHtml}</td>
             <td>${phoneHtml}</td>
             <td><span class="plan-pill plan-${escapeHtml(r.plan)}">${escapeHtml(r.plan)}</span></td>
+            <td>${planDetailHtml}</td>
             <td class="cell-price">${priceHtml}</td>
             <td class="cell-mono"><strong>${escapeHtml(r.currency)}</strong></td>
             <td>
@@ -1032,11 +1116,28 @@
           ? `<a class="mc-link cell-mono" href="tel:${escapeHtml(r.phone.replace(/\s+/g, ''))}">${escapeHtml(r.phone)}</a>`
           : `<span class="cell-muted">未填</span>`;
 
+        const planDetailTopHtml =
+          r.plan !== 'TBD' && r.planDetail
+            ? `<span class="plan-detail-tag">${escapeHtml(r.planDetail)}</span>`
+            : '';
+        const tbdCommentRowHtml =
+          r.plan === 'TBD' && r.planDetail
+            ? `
+              <div class="mc-meta-item mc-meta-item-full">
+                <span class="mc-meta-label">TBD 备注</span>
+                <span class="mc-meta-val">${escapeHtml(r.planDetail)}</span>
+              </div>
+            `
+            : '';
+
         return `
           <article class="record-mobile-card" data-record-id="${escapeHtml(r.id)}">
             <div class="mc-top">
               <div class="mc-name">${escapeHtml(r.name)}</div>
-              <span class="plan-pill plan-${escapeHtml(r.plan)}">${escapeHtml(r.plan)}</span>
+              <div class="mc-plan-group">
+                <span class="plan-pill plan-${escapeHtml(r.plan)}">${escapeHtml(r.plan)}</span>
+                ${planDetailTopHtml}
+              </div>
             </div>
 
             <div class="mc-price-row">
@@ -1048,6 +1149,7 @@
             </div>
 
             <div class="mc-meta-grid">
+              ${tbdCommentRowHtml}
               <div class="mc-meta-item">
                 <span class="mc-meta-label">微信号</span>
                 <span class="mc-meta-val">${wechatHtml}</span>
@@ -1141,12 +1243,19 @@
     });
 
     const regForm = $('register-form');
+    renderPlanDetailControl('reg', 'Claude', 'Pro');
     regForm.addEventListener('submit', handleRegisterSubmit);
     regForm.addEventListener('input', updatePreviewSlip);
-    regForm.addEventListener('change', updatePreviewSlip);
+    regForm.addEventListener('change', (e) => {
+      if (e.target && e.target.name === 'plan') {
+        renderPlanDetailControl('reg', e.target.value, '');
+      }
+      updatePreviewSlip();
+    });
     $('reset-register-btn').addEventListener('click', () => {
       regForm.reset();
       $('reg-currency').value = 'CNY';
+      renderPlanDetailControl('reg', 'Claude', 'Pro');
       renderFormErrors(regForm, 'data-error-for', {});
       updatePreviewSlip();
       showToast('表单已清空', 'info');
@@ -1269,6 +1378,11 @@
     $('records-tbody').addEventListener('click', handleRecordActionClick);
     $('records-mobile-list').addEventListener('click', handleRecordActionClick);
 
+    $('edit-form').addEventListener('change', (e) => {
+      if (e.target && e.target.name === 'plan') {
+        renderPlanDetailControl('edit', e.target.value, '');
+      }
+    });
     $('edit-form').addEventListener('submit', handleEditSubmit);
     $('confirm-delete-btn').addEventListener('click', confirmDelete);
   }

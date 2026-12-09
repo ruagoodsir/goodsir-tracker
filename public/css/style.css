@@ -904,6 +904,76 @@ code {
   gap: 10px;
 }
 
+.plan-selector-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.detail-selector {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 9px;
+}
+
+.detail-chip {
+  position: relative;
+  display: block;
+  width: 100%;
+  cursor: pointer;
+}
+
+.detail-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.detail-chip span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-paper);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+  transition: all 0.14s ease;
+}
+
+.detail-chip:hover span {
+  background: var(--gold-tint);
+}
+
+.detail-chip input:checked + span {
+  background: var(--gold-tint);
+  color: var(--green);
+  border-color: var(--green);
+  box-shadow: 2.5px 2.5px 0px var(--green);
+}
+
+.goodsir-form textarea {
+  width: 100%;
+  min-height: 78px;
+  padding: 10px 13px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.96rem;
+  resize: vertical;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.goodsir-form textarea:focus {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(21, 59, 46, 0.15);
+}
+
 .plan-card {
   position: relative;
   display: block;
@@ -1441,26 +1511,56 @@ code {
   font-weight: 800;
   font-size: 0.8rem;
   line-height: 1.25;
+  white-space: nowrap;
 }
 
-.plan-Pro {
-  background: #e9eff8;
-  color: #1f457a;
+.plan-Claude {
+  background: #fae8dc;
+  color: #8f3d1a;
 }
 
-.plan-Max {
-  background: var(--gold-tint);
-  color: #8a5c0f;
+.plan-Gemini {
+  background: #e5effe;
+  color: #1d4ed8;
 }
 
-.plan-Ultra {
-  background: var(--green);
-  color: #f9e6b3;
+.plan-ChatGPT {
+  background: #e1f3ec;
+  color: #0f5a44;
+}
+
+.plan-Grok {
+  background: #23201d;
+  color: #faf5ea;
 }
 
 .plan-TBD {
   background: var(--bg-paper-deep);
   color: var(--ink-soft);
+}
+
+.plan-detail-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--bg-paper-deep);
+  border: 1px solid var(--border-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.mc-plan-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 /* Status Badges */
@@ -1740,6 +1840,7 @@ code {
   .goodsir-form input[type='tel'],
   .goodsir-form input[type='number'],
   .goodsir-form select,
+  .goodsir-form textarea,
   .search-box input,
   .filter-controls select,
   .mobile-sort-select {
@@ -1923,13 +2024,24 @@ code {
     grid-column: span 1;
   }
 
-  .plan-selector {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 9px;
+  .plan-selector,
+  .plan-selector-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .plan-card-body {
-    min-height: 52px;
+    min-height: 48px;
+    padding: 8px 6px;
+  }
+
+  .plan-name {
+    font-size: 0.96rem;
+  }
+
+  .detail-selector {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .mini-helper-btn,

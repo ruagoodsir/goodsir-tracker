@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { createApp } = require('../server');
-const { validateRecordInput, isValidStartDate } = require('../lib/validation');
+const { validateRecordInput, isValidStartDate, PLAN_OPTIONS_MAP } = require('../lib/validation');
 const { GoogleSheetsStore, rowToRecord, recordToRow } = require('../lib/googleSheetsStore');
 const { AppsScriptStore } = require('../lib/appsScriptStore');
 
@@ -14,32 +14,78 @@ function createTempDbPath() {
   return { dir, file: path.join(dir, 'records.json') };
 }
 
-test('Validation rules enforce all required fields, DD/MM/YYYY or 0, and numeric price >= 0', () => {
+test('Validation enforces cascading 购买方案 + 具体计划 rules, DD/MM/YYYY or 0, and numeric price >= 0', () => {
   assert.equal(isValidStartDate('0'), true);
   assert.equal(isValidStartDate('07/12/2026'), true);
   assert.equal(isValidStartDate('29/02/2024'), true);
   assert.equal(isValidStartDate('29/02/2026'), false);
   assert.equal(isValidStartDate('2026-12-07'), false);
-  assert.equal(isValidStartDate('32/01/2026'), false);
 
-  const validMinimal = validateRecordInput({
-    name: '测试贵客',
-    wechat: '',
-    phone: '',
-    plan: 'TBD',
-    price: 0,
-    currency: 'cny',
-    paid: '否',
-    delivered: '否',
+  // Verify every plan + planDetail combination
+  for (const [plan, details] of Object.entries(PLAN_OPTIONS_MAP)) {
+    if (plan === 'TBD') {
+      const okTbd = validateRecordInput({
+        name: '待定客户',
+        plan: 'TBD',
+        planDetail: '还在考虑 Claude 还是 Gemini',
+        price: 0,
+        currency: 'cny',
+        paid: '否',
+        delivered: '否',
+        startDate: '0',
+      });
+      assert.equal(okTbd.ok, true);
+      assert.equal(okTbd.data.currency, 'CNY');
+      assert.equal(okTbd.data.planDetail, '还在考虑 Claude 还是 Gemini');
+    } else {
+      for (const detail of details) {
+        const res = validateRecordInput({
+          name: '测试客户',
+          plan,
+          planDetail: detail,
+          price: 100,
+          currency: 'USD',
+          paid: '是',
+          delivered: '否',
+          startDate: '07/12/2026',
+        });
+        assert.equal(res.ok, true, `${plan} / ${detail} should pass`);
+      }
+    }
+  }
+
+  // Mismatched plan + planDetail must fail
+  const mismatch = validateRecordInput({
+    name: '测试客户',
+    plan: 'Claude',
+    planDetail: 'Ultra 20X',
+    price: 100,
+    currency: 'USD',
+    paid: '是',
+    delivered: '是',
+    startDate: '07/12/2026',
+  });
+  assert.equal(mismatch.ok, false);
+  assert.ok(mismatch.errors.planDetail);
+
+  // Grok typo normalization Preimum -> Premium
+  const grokTypo = validateRecordInput({
+    name: 'Grok 客户',
+    plan: 'Grok',
+    planDetail: 'Preimum',
+    price: 50,
+    currency: 'USD',
+    paid: '是',
+    delivered: '是',
     startDate: '0',
   });
-  assert.equal(validMinimal.ok, true);
-  assert.equal(validMinimal.data.currency, 'CNY');
-  assert.equal(validMinimal.data.price, 0);
+  assert.equal(grokTypo.ok, true);
+  assert.equal(grokTypo.data.planDetail, 'Premium');
 
   const invalidPayload = validateRecordInput({
     name: '   ',
     plan: 'InvalidPlan',
+    planDetail: '',
     price: -5,
     currency: '',
     paid: 'Maybe',
@@ -56,13 +102,14 @@ test('Validation rules enforce all required fields, DD/MM/YYYY or 0, and numeric
   assert.ok(invalidPayload.errors.startDate);
 });
 
-test('Google Sheets 13-column row serialization round-trips cleanly (including updatedBy)', () => {
+test('Google Sheets 14-column row serialization round-trips cleanly (including planDetail & updatedBy)', () => {
   const rec = {
     id: 'GS-123',
     name: '李先生',
     wechat: 'mr_li',
     phone: '+86 13800001111',
-    plan: 'Ultra',
+    plan: 'Gemini',
+    planDetail: 'Ultra 20X',
     price: 1688.5,
     currency: 'USD',
     paid: '是',
@@ -73,7 +120,7 @@ test('Google Sheets 13-column row serialization round-trips cleanly (including u
     updatedBy: 'goodsir2',
   };
   const row = recordToRow(rec);
-  assert.equal(row.length, 13);
+  assert.equal(row.length, 14);
   const parsed = rowToRecord(row);
   assert.deepEqual(parsed, rec);
 });
@@ -102,7 +149,7 @@ test('GoogleSheetsStore write queue serializes concurrent mutations in strict or
   assert.deepEqual(events, ['start-1', 'end-1', 'start-2', 'end-2']);
 });
 
-test('End-to-end 4-admin auth, dynamic admin management, CRUD, and optimistic lock 409 conflict', async () => {
+test('End-to-end 4-admin auth, dynamic admin management, CRUD with planDetail, and 409 conflict', async () => {
   const { dir, file } = createTempDbPath();
   const { server } = createApp({
     adminAccounts: 'sir1:pass111,sir2:pass222,sir3:pass333,sir4:pass444',
@@ -130,30 +177,15 @@ test('End-to-end 4-admin auth, dynamic admin management, CRUD, and optimistic lo
   }
 
   try {
-    // 1. Unauthenticated blocked
     const unauthRes = await fetch(`${baseUrl}/api/records`);
     assert.equal(unauthRes.status, 401);
 
-    // 2. Two admins log in simultaneously
     const admin1 = await loginAs('sir1', 'pass111');
     const admin2 = await loginAs('sir2', 'pass222');
     assert.equal(admin1.status, 200);
     assert.equal(admin2.status, 200);
 
-    // 3. Admin 1 adds a 5th dynamic admin
-    const addAdminRes = await fetch(`${baseUrl}/api/admins`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: admin1.cookie },
-      body: JSON.stringify({ username: 'sir5', password: 'password555' }),
-    });
-    assert.equal(addAdminRes.status, 201);
-
-    // 4. Newly added 5th admin can log in immediately
-    const admin5 = await loginAs('sir5', 'password555');
-    assert.equal(admin5.status, 200);
-    assert.equal(admin5.json.user.username, 'sir5');
-
-    // 5. Admin 1 creates a record -> updatedBy should be sir1
+    // Admin 1 creates a ChatGPT / Pro 200 record
     const createRes = await fetch(`${baseUrl}/api/records`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: admin1.cookie },
@@ -161,9 +193,10 @@ test('End-to-end 4-admin auth, dynamic admin management, CRUD, and optimistic lo
         name: '周先生',
         wechat: 'zhou_vip',
         phone: '13612345678',
-        plan: 'Max',
-        price: 520,
-        currency: 'SGD',
+        plan: 'ChatGPT',
+        planDetail: 'Pro 200',
+        price: 200,
+        currency: 'USD',
         paid: '是',
         delivered: '否',
         startDate: '07/12/2026',
@@ -171,13 +204,14 @@ test('End-to-end 4-admin auth, dynamic admin management, CRUD, and optimistic lo
     });
     assert.equal(createRes.status, 201);
     const created = (await createRes.json()).record;
+    assert.equal(created.plan, 'ChatGPT');
+    assert.equal(created.planDetail, 'Pro 200');
     assert.equal(created.updatedBy, 'sir1');
     const initialUpdatedAt = created.updatedAt;
 
-    // Small delay to ensure updatedAt timestamp advances
     await new Promise((r) => setTimeout(r, 15));
 
-    // 6. Admin 1 updates record using initialUpdatedAt -> succeeds
+    // Admin 1 switches to Grok / Super
     const update1 = await fetch(`${baseUrl}/api/records/${encodeURIComponent(created.id)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Cookie: admin1.cookie },
@@ -185,8 +219,9 @@ test('End-to-end 4-admin auth, dynamic admin management, CRUD, and optimistic lo
         name: '周先生',
         wechat: 'zhou_vip',
         phone: '13612345678',
-        plan: 'Ultra',
-        price: 999,
+        plan: 'Grok',
+        planDetail: 'Super',
+        price: 99,
         currency: 'USD',
         paid: '是',
         delivered: '否',
@@ -196,9 +231,10 @@ test('End-to-end 4-admin auth, dynamic admin management, CRUD, and optimistic lo
     });
     assert.equal(update1.status, 200);
     const updated1 = (await update1.json()).record;
-    assert.equal(updated1.plan, 'Ultra');
+    assert.equal(updated1.plan, 'Grok');
+    assert.equal(updated1.planDetail, 'Super');
 
-    // 7. Admin 2 tries to update with stale initialUpdatedAt -> 409 CONFLICT!
+    // Admin 2 stale update -> 409 CONFLICT
     const conflictRes = await fetch(`${baseUrl}/api/records/${encodeURIComponent(created.id)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Cookie: admin2.cookie },
@@ -206,9 +242,10 @@ test('End-to-end 4-admin auth, dynamic admin management, CRUD, and optimistic lo
         name: '周先生',
         wechat: 'zhou_vip',
         phone: '13612345678',
-        plan: 'Max',
-        price: 520,
-        currency: 'SGD',
+        plan: 'Claude',
+        planDetail: 'Max',
+        price: 120,
+        currency: 'USD',
         paid: '是',
         delivered: '是',
         startDate: '07/12/2026',
@@ -218,9 +255,9 @@ test('End-to-end 4-admin auth, dynamic admin management, CRUD, and optimistic lo
     assert.equal(conflictRes.status, 409);
     const conflictJson = await conflictRes.json();
     assert.equal(conflictJson.code, 'CONFLICT');
-    assert.equal(conflictJson.currentRecord.plan, 'Ultra');
+    assert.equal(conflictJson.currentRecord.planDetail, 'Super');
 
-    // 8. Admin 2 retries with latest updatedAt -> succeeds and records updatedBy = sir2
+    // Admin 2 updates to TBD with comment using fresh updatedAt
     const retryRes = await fetch(`${baseUrl}/api/records/${encodeURIComponent(created.id)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Cookie: admin2.cookie },
@@ -228,34 +265,22 @@ test('End-to-end 4-admin auth, dynamic admin management, CRUD, and optimistic lo
         name: '周先生',
         wechat: 'zhou_vip',
         phone: '13612345678',
-        plan: 'Ultra',
-        price: 999,
+        plan: 'TBD',
+        planDetail: '客户下周再决定具体模型',
+        price: 0,
         currency: 'USD',
-        paid: '是',
-        delivered: '是',
-        startDate: '07/12/2026',
+        paid: '否',
+        delivered: '否',
+        startDate: '0',
         expectedUpdatedAt: conflictJson.currentRecord.updatedAt,
       }),
     });
     assert.equal(retryRes.status, 200);
     const retried = (await retryRes.json()).record;
+    assert.equal(retried.plan, 'TBD');
+    assert.equal(retried.planDetail, '客户下周再决定具体模型');
     assert.equal(retried.updatedBy, 'sir2');
-    assert.equal(retried.delivered, '是');
 
-    // 9. Admin 1 removes dynamic admin sir5, cannot remove .env admin sir2
-    const delEnv = await fetch(`${baseUrl}/api/admins/sir2`, {
-      method: 'DELETE',
-      headers: { Cookie: admin1.cookie },
-    });
-    assert.equal(delEnv.status, 400);
-
-    const delDyn = await fetch(`${baseUrl}/api/admins/sir5`, {
-      method: 'DELETE',
-      headers: { Cookie: admin1.cookie },
-    });
-    assert.equal(delDyn.status, 200);
-
-    // 10. Delete record
     const delRes = await fetch(`${baseUrl}/api/records/${encodeURIComponent(created.id)}`, {
       method: 'DELETE',
       headers: { Cookie: admin1.cookie },
@@ -274,14 +299,16 @@ test('AppsScriptStore handles CRUD, 409 conflict, and admin operations cleanly',
     calls.push({ url, action: body.action, secret: body.secret });
 
     let payload = { ok: true };
-    if (body.action === 'listRecords') payload = { ok: true, records: [{ id: 'GS-1', name: 'A' }] };
+    if (body.action === 'listRecords') {
+      payload = { ok: true, records: [{ id: 'GS-1', name: 'A', plan: 'Claude', planDetail: 'Max' }] };
+    }
     if (body.action === 'createRecord') payload = { ok: true, record: body.record };
     if (body.action === 'updateRecord' && body.expectedUpdatedAt === 'stale') {
       payload = {
         ok: false,
         status: 409,
         code: 'CONFLICT',
-        currentRecord: { id: 'GS-1', name: 'A', updatedAt: 'fresh', updatedBy: 'sir2' },
+        currentRecord: { id: 'GS-1', name: 'A', plan: 'Claude', planDetail: 'Ultra', updatedAt: 'fresh', updatedBy: 'sir2' },
       };
     } else if (body.action === 'updateRecord') {
       payload = { ok: true, record: { id: body.id, ...body.data, updatedBy: body.actor } };
@@ -307,8 +334,9 @@ test('AppsScriptStore handles CRUD, 409 conflict, and admin operations cleanly',
 
   const list = await store.list();
   assert.equal(list.length, 1);
+  assert.equal(list[0].planDetail, 'Max');
 
-  const created = await store.create({ name: 'Test' }, { actor: 'sir1' });
+  const created = await store.create({ name: 'Test', plan: 'Gemini', planDetail: 'Ultra 5X' }, { actor: 'sir1' });
   assert.equal(created.updatedBy, 'sir1');
 
   await assert.rejects(

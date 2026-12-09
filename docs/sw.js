@@ -1,11 +1,11 @@
-const CACHE_NAME = 'goodsir-tracker-v6';
+const CACHE_NAME = 'goodsir-tracker-v7';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
-  './css/style.css?v=6',
-  './js/config.js?v=6',
-  './js/app.js?v=6',
+  './css/style.css?v=7',
+  './js/config.js?v=7',
+  './js/app.js?v=7',
   './assets/goodsir-portrait.jpg',
   './assets/goodsir-desk.jpg',
 ];

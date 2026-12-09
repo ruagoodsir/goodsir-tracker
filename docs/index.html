@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Noto+Serif+SC:wght@500;700;900&family=Playfair+Display:ital,wght@0,600;0,800;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=6" />
+  <link rel="stylesheet" href="./css/style.css?v=7" />
 </head>
 <body>
   <!-- Toast Notifications -->
@@ -266,23 +266,29 @@
 
             <div class="field-group">
               <label>购买方案 <span class="req-badge">必填</span></label>
-              <div class="plan-selector" role="radiogroup" aria-label="购买方案">
+              <div class="plan-selector plan-selector-5" role="radiogroup" aria-label="购买方案">
                 <label class="plan-card">
-                  <input type="radio" name="plan" value="Pro" checked />
+                  <input type="radio" name="plan" value="Claude" checked />
                   <span class="plan-card-body">
-                    <span class="plan-name">Pro</span>
+                    <span class="plan-name">Claude</span>
                   </span>
                 </label>
                 <label class="plan-card">
-                  <input type="radio" name="plan" value="Max" />
+                  <input type="radio" name="plan" value="Gemini" />
                   <span class="plan-card-body">
-                    <span class="plan-name">Max</span>
+                    <span class="plan-name">Gemini</span>
                   </span>
                 </label>
                 <label class="plan-card">
-                  <input type="radio" name="plan" value="Ultra" />
+                  <input type="radio" name="plan" value="ChatGPT" />
                   <span class="plan-card-body">
-                    <span class="plan-name">Ultra</span>
+                    <span class="plan-name">ChatGPT</span>
+                  </span>
+                </label>
+                <label class="plan-card">
+                  <input type="radio" name="plan" value="Grok" />
+                  <span class="plan-card-body">
+                    <span class="plan-name">Grok</span>
                   </span>
                 </label>
                 <label class="plan-card">
@@ -294,6 +300,14 @@
                 </label>
               </div>
               <span class="field-error" data-error-for="plan"></span>
+            </div>
+
+            <div class="field-group" id="reg-plan-detail-group">
+              <label id="reg-plan-detail-label">
+                具体计划 <span class="req-badge" id="reg-plan-detail-badge">必填</span>
+              </label>
+              <div id="reg-plan-detail-container"></div>
+              <span class="field-error" data-error-for="planDetail"></span>
             </div>
 
             <div class="form-grid">
@@ -423,7 +437,7 @@
             <div class="slip-card">
               <div class="slip-header">
                 <span class="slip-kicker">信息预览</span>
-                <span class="slip-badge" id="preview-plan">Pro</span>
+                <span class="slip-badge" id="preview-plan">Claude · Pro</span>
               </div>
               <div class="slip-body">
                 <div class="slip-guest-name" id="preview-name">未填写</div>
@@ -493,7 +507,7 @@
           <div class="kpi-card">
             <span class="kpi-label">方案分布</span>
             <strong class="kpi-value" id="kpi-premium">0</strong>
-            <span class="kpi-sub" id="kpi-tbd-sub">Pro 0 · Max 0 · Ultra 0 · TBD 0</span>
+            <span class="kpi-sub" id="kpi-tbd-sub">Claude 0 · Gemini 0 · ChatGPT 0 · Grok 0 · TBD 0</span>
           </div>
         </div>
 
@@ -511,9 +525,10 @@
           <div class="filter-controls">
             <select id="filter-plan" aria-label="按购买方案筛选">
               <option value="ALL">全部方案</option>
-              <option value="Pro">Pro</option>
-              <option value="Max">Max</option>
-              <option value="Ultra">Ultra</option>
+              <option value="Claude">Claude</option>
+              <option value="Gemini">Gemini</option>
+              <option value="ChatGPT">ChatGPT</option>
+              <option value="Grok">Grok</option>
               <option value="TBD">TBD</option>
             </select>
             <select id="filter-paid" aria-label="按是否支付筛选">
@@ -540,6 +555,7 @@
               <option value="wechat">微信号</option>
               <option value="phone">电话</option>
               <option value="plan">购买方案</option>
+              <option value="planDetail">具体计划</option>
               <option value="price">方案价格</option>
               <option value="currency">币种</option>
               <option value="paid">是否支付</option>
@@ -592,6 +608,11 @@
                   <th>
                     <button type="button" class="sort-btn" data-sort-field="plan">
                       <span>购买方案</span><span class="sort-arrow">⇅</span>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="sort-btn" data-sort-field="planDetail">
+                      <span>具体计划</span><span class="sort-arrow">⇅</span>
                     </button>
                   </th>
                   <th class="col-num">
@@ -730,18 +751,22 @@
 
             <div class="field-group field-span-2">
               <label>购买方案 <span class="req-badge">必填</span></label>
-              <div class="plan-selector plan-selector-compact">
+              <div class="plan-selector plan-selector-5 plan-selector-compact">
                 <label class="plan-card">
-                  <input type="radio" name="plan" value="Pro" />
-                  <span class="plan-card-body"><span class="plan-name">Pro</span></span>
+                  <input type="radio" name="plan" value="Claude" />
+                  <span class="plan-card-body"><span class="plan-name">Claude</span></span>
                 </label>
                 <label class="plan-card">
-                  <input type="radio" name="plan" value="Max" />
-                  <span class="plan-card-body"><span class="plan-name">Max</span></span>
+                  <input type="radio" name="plan" value="Gemini" />
+                  <span class="plan-card-body"><span class="plan-name">Gemini</span></span>
                 </label>
                 <label class="plan-card">
-                  <input type="radio" name="plan" value="Ultra" />
-                  <span class="plan-card-body"><span class="plan-name">Ultra</span></span>
+                  <input type="radio" name="plan" value="ChatGPT" />
+                  <span class="plan-card-body"><span class="plan-name">ChatGPT</span></span>
+                </label>
+                <label class="plan-card">
+                  <input type="radio" name="plan" value="Grok" />
+                  <span class="plan-card-body"><span class="plan-name">Grok</span></span>
                 </label>
                 <label class="plan-card">
                   <input type="radio" name="plan" value="TBD" />
@@ -749,6 +774,14 @@
                 </label>
               </div>
               <span class="field-error" data-edit-error-for="plan"></span>
+            </div>
+
+            <div class="field-group field-span-2" id="edit-plan-detail-group">
+              <label id="edit-plan-detail-label">
+                具体计划 <span class="req-badge" id="edit-plan-detail-badge">必填</span>
+              </label>
+              <div id="edit-plan-detail-container"></div>
+              <span class="field-error" data-edit-error-for="planDetail"></span>
             </div>
 
             <div class="field-group">
@@ -929,7 +962,7 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=6" defer></script>
-  <script src="./js/app.js?v=6" defer></script>
+  <script src="./js/config.js?v=7" defer></script>
+  <script src="./js/app.js?v=7" defer></script>
 </body>
 </html>
